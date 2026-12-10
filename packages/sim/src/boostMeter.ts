@@ -30,7 +30,7 @@ export function updateBoost(ctx: SimContext, boostHeld: boolean): void {
   const { state: s, profile: p } = ctx;
   const canBoost = s.racer === "Rolling" || s.racer === "Boost";
   const wasBoosting = s.boosting;
-  s.boosting = boostHeld && canBoost && s.boostMeter > (wasBoosting ? 0 : Math.max(p.boostMinMeter, 1e-6));
+  s.boosting = boostHeld && canBoost && s.boostMeter > (wasBoosting ? 0 : Math.max(p.boostMinMeter, R.boostMeterEpsilon));
   if (s.boosting && !wasBoosting) {
     ctx.events.push({ type: "boostStart" });
     s.tyre.wobble = clamp(s.tyre.wobble + R.boostStartWobble, 0, 1);

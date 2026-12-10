@@ -8,6 +8,12 @@ import type { SimContext } from "./context";
 const { tyreRadius } = SIM_CONSTANTS;
 const R = SIM_RULES;
 
+/** Values of SimState.obstacleStatus (see ObstacleStatus in types.ts). */
+const IDLE = 0;
+const NEAR = 1;
+const HIT_COOLING = 2;
+const NEAR_MISS_PAID = 3;
+
 /** Move the Tyre back inside the road edge by `over` metres, toward the centreline. */
 function pushBackFromWall(ctx: SimContext, q: TrackQuery, over: number): void {
   const t = ctx.state.tyre;
@@ -54,7 +60,7 @@ export function keepTyreOnRoad(ctx: SimContext): void {
   const limit = track.halfWidth - tyreRadius;
   if (Math.abs(q.lateral) > limit) {
     pushBackFromWall(ctx, q, Math.abs(q.lateral) - limit);
-    t.speed *= 0.6;
+    t.speed *= R.offRoadSpeedKeep;
   }
 }
 
@@ -68,22 +74,22 @@ export function collideObstacles(ctx: SimContext): void {
     const contact = closestOnSegment(t.x, t.y, o.a.x, o.a.y, o.b.x, o.b.y);
     const gap = contact.dist - o.radius - tyreRadius;
     const status = s.obstacleStatus[i]!;
-    if (status >= 2) {
-      if (gap > R.rearmGap) s.obstacleStatus[i] = 0;
+    if (status >= HIT_COOLING) {
+      if (gap > R.rearmGap) s.obstacleStatus[i] = IDLE;
       continue;
     }
     if (gap < 0) {
-      s.obstacleStatus[i] = 2;
+      s.obstacleStatus[i] = HIT_COOLING;
       const scale = o.speedScaled ? Math.pow(t.speed / p.topSpeed, 2) : 1;
       const major = o.solid && t.speed >= p.lostTyreImpact;
       hit(ctx, o.kind, o.speedLoss * scale, o.wobble * scale, major, false);
       continue;
     }
     if (gap < R.nearMissMargin && t.speed >= R.nearMissMinSpeed && o.kind !== "bump") {
-      s.obstacleStatus[i] = 1;
-    } else if (status === 1) {
+      s.obstacleStatus[i] = NEAR;
+    } else if (status === NEAR) {
       // Left the near band without touching: a near miss, if still driving cleanly.
-      s.obstacleStatus[i] = 3;
+      s.obstacleStatus[i] = NEAR_MISS_PAID;
       if (s.racer === "Rolling" || s.racer === "Boost") {
         s.stats.nearMisses++;
         gainMeter(ctx, "nearMiss", p.fillNearMiss);
@@ -99,7 +105,7 @@ function hit(ctx: SimContext, source: "wall" | Obstacle["kind"], speedLoss: numb
   s.stats.collisions++;
   s.cornerDirty = true;
   s.pendingSpeed = 0;
-  t.speed *= 1 - clamp(speedLoss * p.collisionPenalty, 0, 0.95);
+  t.speed *= 1 - clamp(speedLoss * p.collisionPenalty, 0, R.maxHitSpeedLoss);
   t.wobble = clamp(t.wobble + wobble, 0, 1);
   ctx.events.push({ type: "collision", source, major });
   if (major) {

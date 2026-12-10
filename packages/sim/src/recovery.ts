@@ -1,5 +1,5 @@
 import { SIM_CONSTANTS, SIM_RULES } from "./config";
-import { clamp, wrapAngle } from "./math";
+import { clamp, easeOutQuad, wrapAngle } from "./math";
 import { keepTyreOnRoad } from "./collision";
 import { kidSpot } from "./kid";
 import { setRacer } from "./racerState";
@@ -16,9 +16,9 @@ export function updateLostTyre(ctx: SimContext): void {
   const k = s.kid;
 
   t.fall = Math.min(1, t.fall + dt / R.lostFallTime);
-  t.tilt = t.fallSide * (Math.PI / 2) * (1 - (1 - t.fall) * (1 - t.fall));
+  t.tilt = t.fallSide * R.lyingTilt * easeOutQuad(t.fall);
   t.speed = Math.max(0, t.speed - R.lostTyreDrag * dt);
-  t.heading = wrapAngle(t.heading + t.fallSide * 0.25 * dt);
+  t.heading = wrapAngle(t.heading + t.fallSide * R.fallenTyreTurnRate * dt);
   t.x += Math.cos(t.heading) * t.speed * dt;
   t.y += Math.sin(t.heading) * t.speed * dt;
   keepTyreOnRoad(ctx);
@@ -28,7 +28,7 @@ export function updateLostTyre(ctx: SimContext): void {
   k.x += Math.cos(k.heading) * k.speed * dt;
   k.y += Math.sin(k.heading) * k.speed * dt;
 
-  if (s.stateTime >= R.lostPause && (t.speed < 0.3 || s.stateTime >= R.lostMaxTime)) {
+  if (s.stateTime >= R.lostPause && (t.speed < R.settledSpeed || s.stateTime >= R.lostMaxTime)) {
     t.speed = 0;
     setRacer(ctx, "Recovering");
   }
@@ -60,7 +60,7 @@ export function updateRecovering(ctx: SimContext): void {
     } else {
       k.heading = Math.atan2(dy, dx);
       k.speed = p.recoverRunSpeed;
-      const step = Math.min(dist - R.pickupDistance + 0.01, k.speed * dt);
+      const step = Math.min(dist - R.pickupDistance + R.pickupOvershoot, k.speed * dt);
       k.x += (dx / dist) * step;
       k.y += (dy / dist) * step;
     }
@@ -70,7 +70,7 @@ export function updateRecovering(ctx: SimContext): void {
   // Grabbed: stand the Tyre back up, then set it rolling along the road.
   const u = clamp(s.stateTime / R.pickupTime, 0, 1);
   t.fall = 1 - u;
-  t.tilt = t.fallSide * (Math.PI / 2) * t.fall;
+  t.tilt = t.fallSide * R.lyingTilt * t.fall;
   if (u >= 1) restart(ctx, queryTrack(track, t.x, t.y, s.trackIndex).tangent);
 }
 

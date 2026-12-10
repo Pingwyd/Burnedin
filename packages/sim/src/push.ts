@@ -52,6 +52,6 @@ export function updateSpeed(ctx: SimContext, cap: number): void {
   t.speed += gain;
   if (s.boosting) t.speed = Math.min(cap, t.speed + p.boostAccel * dt);
   t.speed -= (p.coastDrag + p.dragCoef * t.speed) * dt;
-  if (t.speed > cap) t.speed = Math.max(cap, t.speed - 2 * (t.speed - cap) * dt - 0.5 * dt);
+  if (t.speed > cap) t.speed = Math.max(cap, t.speed - R.overspeedDragRate * (t.speed - cap) * dt - R.overspeedDragConstant * dt);
   t.speed = Math.max(0, t.speed);
 }

@@ -17,6 +17,11 @@ export function wrapAngle(a: number): number {
   return r;
 }
 
+/** Ease-out curve on 0..1: fast at first, settling at the end. */
+export function easeOutQuad(u: number): number {
+  return 1 - (1 - u) * (1 - u);
+}
+
 /** Move `v` toward `target` by at most `maxDelta`. */
 export function approach(v: number, target: number, maxDelta: number): number {
   if (v < target) return Math.min(v + maxDelta, target);
