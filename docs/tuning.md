@@ -2,7 +2,7 @@
 
 Every tweakable value or piece of content in Burnedin, with where it lives, what it changes and a safe range. Keep this file in step with the code: update it in the same commit as any change. "Safe range" means the game stays playable; it is a starting hint, not a hard limit.
 
-Quick way to tune handling: open the game, press **T** (or the gear button), move sliders live, then **Copy values** and paste the JSON into `DEFAULT_PROFILE`.
+Quick way to tune: open the game, press **T** (or the gear button), move sliders live, then **Copy values**. The JSON has two parts: `profile` goes into `DEFAULT_PROFILE`, `camera` into `DEFAULT_CAMERA_TUNING`.
 
 ## 1. Handling stats (per Racer, live-tunable)
 
@@ -122,40 +122,62 @@ File: `packages/sim/src/track.ts`.
 | `queryFallbackHalfWidths` | 3 | 2 to 6 | Distance (road half-widths) beyond which the search covers the whole loop |
 | `bumpHalfLengthInHalfWidths` | 1 | 0.5 to 1 | Speed bump length across the road |
 
-## 5. Camera
+## 5. Chase camera (live-tunable)
 
-File: `apps/web/src/view.ts`, class `View`.
+File: `apps/web/src/camera/cameraTuning.ts`, object `DEFAULT_CAMERA_TUNING` (type `CameraTuning`); slider ranges come from `CAMERA_TUNABLES`. The tuning panel (key T) has a Camera section at the top; changes are live and remembered in the browser. The math lives in `camera/chaseCamera.ts` (pure, unit-tested). To add a setting: a field in `CameraTuning`, a default and a `CAMERA_TUNABLES` entry.
 
-| Setting | Default | What it changes | Safe range |
+| Setting | Default | Safe range | What it changes |
 | --- | --- | --- | --- |
-| `scale = height / 14` (3/4) | 14 m visible vertically | Zoom of the 3/4 camera | 10 to 20 |
-| `tilt` (3/4) | 0.62 | Ground squash; lower looks flatter | 0.4 to 0.9 |
-| `lead` in `update` | 2.5 m (3/4), 0 (chase) | How far the camera looks ahead | 0 to 5 |
-| follow rate in `update` | 4.5 (3/4), 7 (chase) | Camera smoothing; higher is tighter | 2 to 12 |
-| yaw rate in `update` | 3.5 | How fast chase turns with the Tyre | 1.5 to 8 |
-| `back`, `camHeight`, `focal`, `horizon` in `derive` | 7.2 m, 4.4 m, 0.85 x height, 0.22 x height | Chase camera distance, height, field of view and horizon line | back 5 to 10, height 3 to 6 |
-| boost terms in `derive` | +1.6 m back, +0.3 m high, -0.08 focal | Chase camera pull-back during Boost. Off when the player prefers reduced motion | 0 to 3 |
-| `drawAhead` / `drawBehind` | 34 / 22 m (3/4), 80 / 4 m (chase) | How much road is drawn. Larger costs frame time on phones | ahead 25 to 120 |
+| `distance` | 5.5 m | 3 to 10 | How far behind the Racer the camera sits |
+| `height` | 2.6 m | 1 to 6 | Camera height above the road. Lower feels faster, higher shows more road |
+| `fov` | 58 deg | 40 to 90 | Vertical field of view |
+| `lookAhead` | 4 m | 0 to 10 | How far ahead of the Racer the camera aims; more tilts the view up the road |
+| `lookHeight` | 0.6 m | 0 to 2 | Height of the aim point |
+| `positionStiffness` | 12 /s | 2 to 30 | How fast a sudden shift of the Racer (a wall push-back) is absorbed. Steady driving has no lag at any value |
+| `yawStiffness` | 5 /s | 1 to 20 | How fast the camera swings round behind a new heading. Lower is smoother on wall hits but trails more in bends (about 3.5 deg at 5) |
+| `boostFov` | 10 deg | 0 to 25 | Extra field of view at full Boost. Zeroed when the player prefers reduced motion |
+| `boostPullBack` | 1.2 m | 0 to 4 | Extra distance at full Boost. Zeroed when the player prefers reduced motion |
+| `boostEase` | 4 /s | 1 to 12 | How fast the Boost effect blends in and out |
 
-## 6. Drawing (colours and shapes)
+Internal constants in `chaseCamera.ts`: `MAX_FRAME_SECONDS` (0.1 s, longest frame the camera simulates) and `TELEPORT_SLACK` (0.05 m: how far a one-frame Racer move beyond its speed is followed 1:1 before the spring eases the rest). Safe to leave alone.
 
-File: `apps/web/src/render.ts`: `COLORS` (road, kerb, wall, sky), obstacle colours inside `drawObstacle`, Tyre colours in `drawTyre` (the Tyre shifts toward orange as Wobble rises), kid colours in `drawKid`. `RING` is the Tyre polygon sides (16; 10 to 24). Any colour is safe. Keep the Racer and track readable above decoration.
+## 6. Scene, world and Racer look
+
+Colours are hex numbers; any value is safe. Keep the Racer and the track readable above decoration.
+
+| File | Setting | What it changes | Safe range |
+| --- | --- | --- | --- |
+| `apps/web/src/config/scene.ts` `SCENE_CONFIG` | `skyColor`, `groundColor` | Sky and grass colours | any |
+| same | `fogNear`, `fogFar` | Distance fog (m); also hides the ground edge | near 40 to 120, far 150 to 250 (keep far below `cameraFar`) |
+| same | `cameraNear`, `cameraFar` | Camera clip planes (m) | near 0.1 to 0.5, far 200 to 400 |
+| same | `maxPixelRatio` | Render resolution cap, in CSS pixels. Lower is faster on budget phones | 1 to 2 |
+| same | `antialiasMaxPixelRatio` | Antialiasing only at or below this pixel ratio | 1 to 2 |
+| same | light colours and intensities, `sunDirection` | Lighting (no shadow maps) | intensity 0.5 to 3 |
+| same | `groundMargin`, `groundDrop` | Ground size beyond the track (m) and its drop below the road | margin at least `fogFar` plus 50 |
+| `apps/web/src/config/world.ts` `ROAD_LOOK` | road colours, `stripeLength`, centre line, kerb width/height/colours, wall height/thickness/colours | Static road mesh (built once from the Track) | kerb width 0.3 to 0.8, wall height 0.3 to 1.2 |
+| same `OBSTACLE_LOOK` | pothole/stone/bump colours and shapes | Obstacle meshes. Their size comes from the sim (`OBSTACLE_TEMPLATES`) | any |
+| `apps/web/src/config/racer.ts` `TYRE_LOOK` | `tubeRadius`, segment counts, colours, `wobbleColorGain`, spoke | Tyre torus (outer radius is `SIM_CONSTANTS.tyreRadius`). Tyre shifts toward orange as Wobble rises | tube 0.06 to 0.16, tubular 10 to 24 |
+| same `KID_LOOK` | `height`, `width`, placeholder colours, `bobHeight`, `bobStride`, `alphaCutoff` | Kid sprite size and the placeholder silhouette | height 1 to 1.6 |
+| same `STICK_LOOK` | `radius`, `color`, `handHeight`, `handReach` | Stick thickness and where the kid holds it | any |
+| same `SHADOW_LOOK` | `opacity`, `kidRadius`, `tyreRadius`, `tyreFallGrow`, `lift` | Blob shadows | opacity 0.15 to 0.6 |
 
 ## 7. Input and UI
 
 | File | Setting | What it changes | Safe range |
 | --- | --- | --- | --- |
-| `apps/web/src/ui.ts` `bindSteerPad` | dead zone 0.08, travel 0.8 of half-width | Touch steer sensitivity | dead zone 0 to 0.2, travel 0.5 to 1 |
-| `apps/web/src/ui.ts` `toast` | 600 ms (events), 250 ms (Push) throttle, 1400 ms life, max 4 | Feedback message pacing | any |
+| `apps/web/src/config/ui.ts` `UI_CONFIG` | `steerDeadZone`, `steerTravel` | Touch steer sensitivity (dead zone 0 to 0.2; travel 0.5 to 1) | as listed |
+| same | `toastThrottleMs`, `toastPushThrottleMs`, `toastLifeMs`, `toastMax` | Feedback message pacing | any |
+| same | `pushPerfect`, `pushGood`, `pushTooFast` | Push quality thresholds for the feedback text | match `pushQuality` in the sim |
+| same | `fpsRepaintMs`, `fpsSmoothing` | Dev FPS readout (shown in `pnpm dev` only) | any |
+| `apps/web/src/style.css` `:root` | `--touch-min` (48), `--steer-pad-height` (96), `--steer-pad-width`, `--push-size` (104), `--push-auto-size` (84), `--boost-size` (80), `--fix-size` (72), `--hud-width` (270) | Touch target and HUD sizes. Keep every tappable target at 48 px or more | 48 px and up |
+| same | other `:root` colour variables | HUD colours (state is never colour only: it also has text) | any |
 | `apps/web/src/input.ts` | key bindings in `keyDown` and `read` | Keyboard controls | any free keys |
-| `apps/web/src/style.css` | `.steerpad` (96 px tall), `button.push` (104 px), `button.boost` (80 px), `button.fix` (72 px), `button.icon` (48 px) | Touch target sizes. Keep every target 48 px or larger | 48 px and up |
-| `apps/web/src/style.css` | `:root` colour variables | HUD colours (never the only signal: states also have text) | any |
-| `apps/web/src/settings.ts` | `KEY`, signature | Saved camera, Push mode and slider values in the browser. Saved sliders reset automatically when the set of stats changes | n/a |
+| `apps/web/src/settings.ts` | `KEY`, signature | Saved Push mode, handling and camera values in the browser. Saved sliders reset automatically when the set of tunables changes | n/a |
 
 ## 8. Build and dev
 
 | File | Setting | What it changes |
 | --- | --- | --- |
 | `apps/web/vite.config.ts` | `server.port` (5173), `preview.port` (4173) | Dev and preview ports |
-| `apps/web/vite.config.ts` | `manualChunks`, `chunkSizeWarningLimit` | Phaser split into its own file; warning threshold |
-| `apps/web/src/main.ts` | Phaser `fps.target` (60), `scale` mode | Frame target and canvas sizing |
+| `apps/web/vite.config.ts` | `manualChunks`, `chunkSizeWarningLimit` | Three.js split into its own file; warning threshold |
+| `apps/web/src/main.ts` | `MAX_FRAME_SECONDS` (0.1) | Longest frame handed to the game after a stall |

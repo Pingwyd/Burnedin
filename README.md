@@ -25,7 +25,7 @@ Other commands:
 
 | Command | What it does |
 | --- | --- |
-| `pnpm test` | Sim purity check (ADR 0001) plus the Vitest suite in `packages/sim` |
+| `pnpm test` | Sim purity check (ADR 0001) plus the Vitest suites in `packages/sim` and `apps/web` (camera math) |
 | `pnpm lint` | ESLint (TypeScript rules, plus bans on browser globals and nondeterminism in `packages/sim`) |
 | `pnpm typecheck` | TypeScript check of every package |
 | `pnpm build` | Type-checks and builds the static site to `apps/web/dist` |
@@ -33,12 +33,14 @@ Other commands:
 
 ## Layout
 
-- `packages/sim`: the game rules as pure TypeScript (no Phaser, DOM, timers or network). Fixed 60 Hz step, deterministic for the same inputs. All handling numbers live in one typed `StatProfile` (`src/config.ts`), which can be attached to a Tyre or a Character.
-- `apps/web`: Phaser + Vite. It reads input, feeds it to the sim and draws the sim state. Input and HUD are plain DOM over the Phaser canvas.
+- `packages/sim`: the game rules as pure TypeScript (no rendering engine, DOM, timers or network). Fixed 60 Hz step, deterministic for the same inputs. All handling numbers live in one typed `StatProfile` (`src/config.ts`), which can be attached to a Tyre or a Character.
+- `apps/web`: Three.js + Vite (ADR 0002). It reads input, feeds it to the sim, and draws the interpolated sim state with a chase camera. Input and HUD are plain DOM over the canvas. Module map: [docs/workstreams/web.md](docs/workstreams/web.md).
 
 Where to tweak things: see [docs/tuning.md](docs/tuning.md).
 
-## Greybox spike controls
+## Greybox controls
+
+The game is greybox: plain materials, a placeholder kid sprite. The camera is a chase camera behind the Racer; its distance, height, field of view, look-ahead and smoothing are sliders at the top of the tuning panel. In `pnpm dev` a small readout at the bottom shows FPS, draw calls and triangles.
 
 | Action | Keyboard | Touch (landscape) |
 | --- | --- | --- |
@@ -46,7 +48,6 @@ Where to tweak things: see [docs/tuning.md](docs/tuning.md).
 | Push (manual mode) | Space, tap on the beat | PUSH button |
 | Boost (hold, spends the Boost meter) | W / Up / B | BOOST button |
 | Fix a Wobble | Shift / Down / S | FIX button (flashes red during a Wobble) |
-| Camera: 3/4 or Chase | C | Toolbar, top right |
 | Push: Auto or Manual | P | Toolbar, top right |
 | Restart | R | Toolbar |
 | Tuning panel | T | Gear button |

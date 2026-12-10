@@ -12,7 +12,7 @@
     "dev": "pnpm --filter @burnedin/web dev",
     "build": "pnpm --filter @burnedin/web build",
     "preview": "pnpm --filter @burnedin/web preview",
-    "test": "node scripts/check-sim-purity.mjs && pnpm --filter @burnedin/sim test",
+    "test": "node scripts/check-sim-purity.mjs && pnpm -r --if-present test",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint ."
   },
