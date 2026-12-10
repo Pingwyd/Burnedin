@@ -9,3 +9,61 @@ A tyre rolling game. Early prototype stage.
 - **Art**: template/reference pixel art polished into game art, plus particle effects
 - **Audio / SFX**: sound effects and music
 - **Content / Levels**: added if the game needs real level design
+
+## Run it
+
+Needs Node 20.19+ (22 recommended) and pnpm (`npm i -g pnpm`).
+
+```powershell
+pnpm install
+pnpm dev
+```
+
+`pnpm dev` serves on the local network. The terminal prints a banner with the **phone URL** (for example `http://192.168.1.23:5173/`). Open it in Chrome on a phone on the same Wi-Fi, turn the phone sideways, and tap the fullscreen button. If the phone cannot connect, allow Node.js through Windows Firewall for private networks. On this computer it is also at `http://localhost:5173/`.
+
+Other commands:
+
+| Command | What it does |
+| --- | --- |
+| `pnpm test` | Sim purity check (ADR 0001) plus the Vitest suite in `packages/sim` |
+| `pnpm lint` | ESLint (TypeScript rules, plus bans on browser globals and nondeterminism in `packages/sim`) |
+| `pnpm typecheck` | TypeScript check of every package |
+| `pnpm build` | Type-checks and builds the static site to `apps/web/dist` |
+| `pnpm preview` | Serves the production build locally (port 4173, also on the LAN) |
+
+## Layout
+
+- `packages/sim`: the game rules as pure TypeScript (no Phaser, DOM, timers or network). Fixed 60 Hz step, deterministic for the same inputs. All handling numbers live in one typed `StatProfile` (`src/config.ts`), which can be attached to a Tyre or a Character.
+- `apps/web`: Phaser + Vite. It reads input, feeds it to the sim and draws the sim state. Input and HUD are plain DOM over the Phaser canvas.
+
+Where to tweak things: see [docs/tuning.md](docs/tuning.md).
+
+## Greybox spike controls
+
+| Action | Keyboard | Touch (landscape) |
+| --- | --- | --- |
+| Steer | A / D or arrow keys | Slide a finger on the left pad (tap an end for full lock) |
+| Push (manual mode) | Space, tap on the beat | PUSH button |
+| Boost (hold, spends the Boost meter) | W / Up / B | BOOST button |
+| Fix a Wobble | Shift / Down / S | FIX button (flashes red during a Wobble) |
+| Camera: 3/4 or Chase | C | Toolbar, top right |
+| Push: Auto or Manual | P | Toolbar, top right |
+| Restart | R | Toolbar |
+| Tuning panel | T | Gear button |
+
+Fill the Boost meter with clean corners, near misses and Wobbles you corrected. Boost makes a Wobble more likely. The kid runs beside the Tyre; if the Wobble gets away from you the Tyre falls, the kid fetches it (Recovering) and sets it rolling again.
+
+The tuning panel has a slider for every tunable. **Copy values** puts the current numbers on the clipboard as JSON (on a phone over plain `http://` it shows a text box to copy from instead). Values and toggles are remembered in the browser; **Defaults** resets the sliders.
+
+## Deploy (Cloudflare Pages)
+
+Connect this repository to Cloudflare Pages yourself, with:
+
+- Framework preset: none
+- Build command: `pnpm install && pnpm build`
+- Build output directory: `apps/web/dist`
+- Root directory: `/` (repository root)
+- Environment variable: `NODE_VERSION` = `22`
+
+Nothing in the repo is tied to a Cloudflare account.
+
