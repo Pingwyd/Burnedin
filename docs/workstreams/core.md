@@ -1,18 +1,30 @@
 # Core lane handoff
 
-Last updated after the greybox handling spike. Read `CLAUDE.md`, `docs/decisions.md` and `docs/tuning.md` first.
+Last updated after the sim split and magic-number pass. Read `CLAUDE.md`, `docs/decisions.md` and `docs/tuning.md` first.
 
 ## Current state
-Playable greybox: one Racer (kid beside a separate upright Tyre, joined by a Stick) on a closed test loop with potholes, stones and speed bumps. Racer states: Ready, Rolling, Wobble, Boost, Collision, Lost Tyre, Recovering (no Finished). Camera 3/4 vs Chase and Push auto vs manual are in-game toggles. Dev tuning panel (key T). `pnpm lint`, `typecheck`, `test`, `build` all pass; 30 sim tests.
+Playable greybox: one Racer (kid beside a separate upright Tyre, joined by a Stick) on a closed test loop with potholes, stones and speed bumps. Racer states: Ready, Rolling, Wobble, Boost, Collision, Lost Tyre, Recovering (no Finished). Camera 3/4 vs Chase and Push auto vs manual are in-game toggles. Dev tuning panel (key T). `pnpm lint`, `typecheck`, `test` pass; 33 sim tests (incl. the golden replay).
 
 ## Module map
 `packages/sim/src` (pure, no DOM/Phaser; ESLint and `scripts/check-sim-purity.mjs` enforce it):
-- `config.ts`: `StatProfile` (per-Racer tunables) + `DEFAULT_PROFILE` + `TUNABLES` slider metadata; `SIM_RULES` (world rules); `SIM_CONSTANTS`.
+- `config.ts`: `StatProfile` (per-Racer tunables) + `DEFAULT_PROFILE` + `TUNABLES` slider metadata; `SIM_RULES` (world rules); `SIM_CONSTANTS`; `OBSTACLE_TEMPLATES`; `TRACK_RULES` (track build and search numbers).
 - `types.ts`: `SimInput`, `SimState`, `RacerState`, `SimEvent`.
-- `sim.ts`: the `Sim` class: fixed-step loop, state machine, steering, Push, Boost, Wobble, collisions, Lost Tyre, Recovering, Boost meter. Too big (see split below).
-- `track.ts`: loop built from a Catmull-Rom spline at ~1 m spacing, obstacle templates, `queryTrack` (nearest centreline, windowed by a hint index), the greybox track data.
-- `math.ts`: small vector/angle helpers.
-- `sim.test.ts`: steering, Push, Boost meter, state transitions, determinism.
+- `sim.ts`: the `Sim` class only: step order, time accumulator, event queue, reset, `prev` pose for interpolation. `profile` and `state` are accessors onto the shared context.
+- `context.ts`: `SimContext` (track, profile, state, events), the one argument every rule function takes.
+- Rule modules, plain functions over `SimContext`:
+  - `racerState.ts`: `setRacer`, `loseTyre` (entry rule), `transitionAttached` (Rolling / Wobble / Boost / Collision transitions).
+  - `steering.ts`: steer slew, turn rate and stress, `moveTyre`.
+  - `push.ts`: Push timing quality, manual/auto Push, queued speed to real speed, drag and speed cap.
+  - `wobble.ts`: Wobble build/decay, correction taps, tilt, drift.
+  - `boostMeter.ts`: Boost start/hold/drain, meter gain, clean-corner awards.
+  - `collision.ts`: wall contact, `keepTyreOnRoad`, obstacle contact and near misses, hit effects.
+  - `recovery.ts`: Lost Tyre fall, Recovering (kid runs, grabs, stands the Tyre up), restart.
+  - `kid.ts`: `kidSpot`, `followWithKid`.
+  - `progress.ts`: track progress and distance.
+- `track.ts`: loop built from a Catmull-Rom spline, `queryTrack` (windowed nearest centreline), the greybox track data.
+- `math.ts`: vector/angle/easing helpers.
+- `sim.test.ts`: steering, Push, Boost meter, state transitions, determinism, wall-hit pose bound.
+- `golden.test.ts` + `golden-state.json`: scripted ~1900-step replay (Push, Boost, a corrected Wobble, a Wobble ending in Lost Tyre -> Recovering -> Rolling, wall and bump hits, near misses). Its final `SimState` and event list must not change in a refactor; regenerate with `vitest -u` only for an intentional behaviour change, and say why in the commit. The corrected Wobble is set up by hand (`setup` sets `tyre.wobble`), because cornering rarely reaches Wobble on the greybox track.
 
 `apps/web/src` (reads input, feeds the sim, draws it):
 - `main.ts`: Phaser boot; Phaser only provides canvas and loop (its input is off).
@@ -38,29 +50,14 @@ Playable greybox: one Racer (kid beside a separate upright Tyre, joined by a Sti
 ## Known problems from playtest
 1. **Camera / track rubber banding** (view lags, then jumps ahead at the outer bounds). Diagnosis from reading the code; not reproduced or fixed. Ranked suspects:
    - `View.update` adds a look-ahead of 2.5 m along the *raw* Tyre heading, then smooths the focus point at a fixed rate. At speed the follow lag is about speed / rate, so the view trails. A wall hit rotates heading abruptly (`collideWalls`, `wallSlideKeep`), so the look-ahead vector swings and the camera chases it, then catches up in a jump.
-   - `collideWalls` and `keepTyreOnRoad` teleport the Tyre back by the overshoot in one step. `prev` holds the pre-clamp pose, so the interpolated pose and the kid's eased follow both snap; the camera follows the midpoint of the two.
+   - ~~Wall push-back snaps the Tyre~~ Checked and ruled out for position: `prev` is the pose after the previous step's push-back, and the push-back only removes part of that step's forward move, so the Tyre never moves more than its pre-hit speed x dt per step (test: "wall hits and the interpolated pose"). What *does* jump on a wall hit is the **heading** (up to ~0.65 rad in one step, from `wallSlideKeep`) and the speed (scrub + hit loss), so the view's look-ahead vector swings. Fixing that means easing the heading over several steps, which needs a "sliding" flag in state to avoid re-triggering the hit each step; left for a decision.
    - `drawRoad` anchors on `state.trackIndex` (integer, not interpolated, updated in the last step), so road strips pop in and out at the draw-range edge while the camera moves smoothly; this reads as the track jumping.
    - Chase yaw is smoothed at a fixed rate, so it lags in bends and snaps when heading changes sharply.
    Cheapest check: log camera focus vs Tyre position per frame while sliding along a wall.
-2. **Magic numbers still inline** (move into typed config; list them in `docs/tuning.md`):
-   - `sim.ts`: wobble decay base 0.4 and correction base 0.5 (both added to stability); wobble phase 5 + 9 x wobble; wobble drift phase factor 0.5; "effective correction" threshold 0.05; overspeed drag 2 and 0.5; Boost start epsilon 1e-6; fallen Tyre heading drift 0.25; settled speed 0.3; wall pickup margin 0.01; speed-loss cap 0.95; fall ease curve (squared); `advance` frame clamp 0.25.
-   - `track.ts`: spline step density (x2, min 8), query window 24, far-fallback 3 x halfWidth, `OBSTACLE_TEMPLATES` numbers, bump half-length = road half-width.
+2. **Magic numbers still inline** (outside `packages/sim`, which is done; move into typed config and list in `docs/tuning.md`):
    - `view.ts`: all camera numbers (14 m view, tilt, 0.6 screen anchor, 0.85 height scale, lead, follow and yaw rates, NEAR 0.6, chase back/height/focal/horizon, boost terms, draw ranges).
    - `render.ts`: every colour, road stride 2, kerb width, wall height, stripe length 4, ring sides 16, Tyre thickness 0.11 and hub 0.5, kid proportions and run animation, Stick end heights, line widths, shadow sizes, wobble-to-colour gain 1.6.
    - `ui.ts` / `style.css` / `input.ts`: steer pad dead zone and travel, toast timings and counts, HUD sizes, key bindings.
-   - `config.ts`: the Push-quality values and windows are named but unlabelled.
-
-## Suggested split of `sim.ts` (by responsibility)
-- `sim.ts`: `Sim` class only: step order, accumulator, events, reset.
-- `racerState.ts`: state transitions and entry/exit rules.
-- `steering.ts`: steering curve and stress.
-- `push.ts`: Push timing quality, auto-Push, queued speed.
-- `wobble.ts`: Wobble build/decay, correction, tilt.
-- `boostMeter.ts`: Boost start/spend and meter awards (clean corner, near miss, saved Wobble).
-- `collision.ts`: wall and obstacle contact, near-miss detection, hit effects.
-- `recovery.ts`: Lost Tyre fall, kid run, pickup, restart.
-- `kid.ts`: kid follow spot.
-- `progress.ts`: track progress and distance.
 
 ## Suggested next Core task
-Fix the camera rubber banding (reproduce first, with a per-frame log), then move the listed magic numbers into config, then split `sim.ts`. After that: checkpoints and Laps, then an AI Racer on the same sim.
+Camera rubber banding is a view problem now (reproduce first with a per-frame log: look-ahead along raw heading, fixed-rate follow, `trackIndex`-anchored road strips). In the sim, decide the wall-hit heading easing above. Then checkpoints and Laps (a new `laps.ts` module plus config), then an AI Racer on the same sim (the module split means an AI only has to produce `SimInput`).
