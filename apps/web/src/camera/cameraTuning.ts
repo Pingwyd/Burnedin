@@ -29,7 +29,7 @@ export const DEFAULT_CAMERA_TUNING: CameraTuning = {
   lookAhead: 4,
   lookHeight: 0.6,
   positionStiffness: 12,
-  yawStiffness: 7,
+  yawStiffness: 5,
   boostFov: 10,
   boostPullBack: 1.2,
   boostEase: 4,
