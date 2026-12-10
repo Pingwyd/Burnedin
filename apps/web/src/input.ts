@@ -13,6 +13,7 @@ export class InputState {
   touchCorrect = false;
   private pushLatch = false;
   private correctLatch = false;
+  private steerLatch = 0;
   /** Called for one-shot keyboard commands (camera, push mode, reset, panel...). */
   onCommand: (cmd: "camera" | "pushMode" | "reset" | "panel") => void = () => {};
 
@@ -32,6 +33,8 @@ export class InputState {
     }
     this.keys.add(e.code);
     if (GAME_KEYS.has(e.code)) e.preventDefault();
+    if (e.code === "KeyD" || e.code === "ArrowRight") this.steerLatch = 1;
+    if (e.code === "KeyA" || e.code === "ArrowLeft") this.steerLatch = -1;
     switch (e.code) {
       case "Space":
         this.pushLatch = true;
@@ -76,7 +79,7 @@ export class InputState {
   read(autoPush: boolean): SimInput {
     const k = this.keys;
     const keySteer = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
-    const steer = this.touchSteer !== 0 ? this.touchSteer : keySteer;
+    const steer = this.touchSteer !== 0 ? this.touchSteer : keySteer !== 0 ? keySteer : this.steerLatch;
     const input: SimInput = {
       steer,
       push: k.has("Space") || this.touchPush || this.pushLatch,
@@ -86,6 +89,7 @@ export class InputState {
     };
     this.pushLatch = false;
     this.correctLatch = false;
+    this.steerLatch = 0;
     return input;
   }
 }

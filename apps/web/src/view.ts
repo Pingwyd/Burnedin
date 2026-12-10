@@ -80,12 +80,13 @@ export class View {
     } else {
       this.cos = Math.cos(this.yaw);
       this.sin = Math.sin(this.yaw);
-      const back = 6.5 + this.boost * 1.6;
-      this.camX = this.fx - this.cos * back;
-      this.camY = this.fy - this.sin * back;
-      this.camHeight = 3.2 + this.boost * 0.3;
-      this.focal = h * (0.9 - this.boost * 0.08);
-      this.horizon = h * 0.27;
+      const back = 7.2 + this.boost * 1.6;
+      const side = 0;
+      this.camX = this.fx - this.cos * back - this.sin * side;
+      this.camY = this.fy - this.sin * back + this.cos * side;
+      this.camHeight = 4.4 + this.boost * 0.3;
+      this.focal = h * (0.85 - this.boost * 0.08);
+      this.horizon = h * 0.22;
     }
   }
 

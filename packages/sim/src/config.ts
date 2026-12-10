@@ -193,7 +193,9 @@ export const SIM_CONSTANTS = {
   /** Max sim steps per advance() call, to avoid a spiral of death after a tab stall. */
   maxStepsPerAdvance: 8,
   tyreRadius: 0.38,
-  stickLength: 1.4,
+  /** The kid runs beside the Tyre: this far behind it and this far to its left. */
+  kidBack: 0.5,
+  kidSide: 0.95,
   /** Visual tilt (rad) at Wobble 1. */
   maxTilt: 0.62,
 } as const;

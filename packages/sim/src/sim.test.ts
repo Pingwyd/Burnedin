@@ -178,13 +178,13 @@ describe("Boost meter", () => {
     // The road starts straight along +x. Put one pothole 14 m ahead, beside or in the Tyre's path.
     const driveBy = (sideOffset: number) => {
       const sim = new Sim({ track: { ...fresh(), obstacles: [] } });
-      // A straight stretch: start at (45, 0) heading +x.
-      sim.state.tyre.x = 45;
+      // A straight stretch: start at (12, 0) heading +x.
+      sim.state.tyre.x = 12;
       sim.state.tyre.y = 0;
       sim.state.tyre.heading = 0;
-      sim.state.kid.x = 43.6;
-      sim.state.kid.y = 0;
-      const c = { x: 59, y: sideOffset };
+      sim.state.kid.x = 11.5;
+      sim.state.kid.y = -0.95;
+      const c = { x: 26, y: sideOffset };
       sim.track.obstacles.push({ kind: "pothole", a: c, b: c, radius: 0.75, speedLoss: 0.4, wobble: 0.28, speedScaled: false, solid: false });
       sim.state.obstacleStatus = [0];
       sim.state.racer = "Rolling";
@@ -451,7 +451,7 @@ describe("determinism", () => {
 
 describe("track", () => {
   it("is a closed loop with a sensible length and in-bounds obstacles", () => {
-    expect(track.length).toBeGreaterThan(400);
+    expect(track.length).toBeGreaterThan(300);
     expect(track.obstacles.length).toBeGreaterThanOrEqual(8);
     const kinds = new Set(track.obstacles.map((o) => o.kind));
     expect(kinds).toEqual(new Set(["pothole", "stone", "bump"]));

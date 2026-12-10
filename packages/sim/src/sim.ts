@@ -3,7 +3,15 @@ import { approach, clamp, closestOnSegment, TAU, wrapAngle } from "./math";
 import { queryTrack, sampleTrack, type Obstacle, type Track } from "./track";
 import type { ObstacleStatus, RacerState, SimEvent, SimInput, SimState } from "./types";
 
-const { dt, tyreRadius, stickLength, maxTilt } = SIM_CONSTANTS;
+const { dt, tyreRadius, kidBack, kidSide, maxTilt } = SIM_CONSTANTS;
+
+/** Where the kid runs relative to a Tyre at (x, y) with this heading: behind and to its left. */
+function kidSpot(x: number, y: number, heading: number): { x: number; y: number } {
+  const c = Math.cos(heading);
+  const s = Math.sin(heading);
+  // Left of travel in a y-down world is (sin, -cos).
+  return { x: x - c * kidBack + s * kidSide, y: y - s * kidBack - c * kidSide };
+}
 
 /** Gap (m) between Tyre edge and obstacle edge that counts as a near miss. */
 const NEAR_MISS_MARGIN = 1.0;
@@ -11,8 +19,8 @@ const NEAR_MISS_MIN_SPEED = 5;
 /** Gap (m) beyond which a hit / awarded obstacle is armed again. */
 const REARM_GAP = 3;
 /** Cornering stress (fraction of grip) that counts as pushing hard, and when a corner ends. */
-const CORNER_START_STRESS = 0.45;
-const CORNER_END_STRESS = 0.25;
+const CORNER_START_STRESS = 0.3;
+const CORNER_END_STRESS = 0.2;
 const CORNER_MIN_SPEED = 4;
 const CLEAN_CORNER_MIN_TIME = 0.7;
 /** Wall impact (m/s into the wall) below this is a scrape, above it a Collision. */
@@ -30,6 +38,8 @@ const PICKUP_TIME = 0.5;
 const READY_STEER_START = 0.1;
 /** How quickly the kid catches up with the Tyre while attached (1/s). */
 const KID_FOLLOW = 14;
+/** Arc length of the start position: on the straight, after the first bend's lead-in. */
+const START_S = 14;
 
 export interface SimOptions {
   track: Track;
@@ -88,14 +98,14 @@ export class Sim {
   }
 
   private initialState(): SimState {
-    const start = sampleTrack(this.track, 6);
+    const start = sampleTrack(this.track, START_S);
     const heading = Math.atan2(start.tangent.y, start.tangent.x);
     return {
       tick: 0,
       time: 0,
       racer: "Ready",
       stateTime: 0,
-      kid: { x: start.x - Math.cos(heading) * stickLength, y: start.y - Math.sin(heading) * stickLength, heading, speed: 0 },
+      kid: { ...kidSpot(start.x, start.y, heading), heading, speed: 0 },
       tyre: { x: start.x, y: start.y, heading, speed: 0, wobble: 0, wobblePhase: 0, tilt: 0, fall: 0, fallSide: 1 },
       boostMeter: 0,
       steer: 0,
@@ -110,8 +120,8 @@ export class Sim {
       cornerDirty: false,
       grabbed: false,
       obstacleStatus: this.track.obstacles.map((): ObstacleStatus => 0),
-      progress: { s: 6, lateral: 0 },
-      trackIndex: 6,
+      progress: { s: START_S, lateral: 0 },
+      trackIndex: START_S,
       stats: { distance: 0, cleanCorners: 0, nearMisses: 0, wobblesSaved: 0, collisions: 0, lostTyres: 0, pushes: 0 },
     };
   }
@@ -325,8 +335,7 @@ export class Sim {
     const s = this.state;
     const t = s.tyre;
     const k = s.kid;
-    const tx = t.x - Math.cos(t.heading) * stickLength;
-    const ty = t.y - Math.sin(t.heading) * stickLength;
+    const { x: tx, y: ty } = kidSpot(t.x, t.y, t.heading);
     const f = Math.min(1, KID_FOLLOW * dt);
     k.x += (tx - k.x) * f;
     k.y += (ty - k.y) * f;
@@ -519,8 +528,9 @@ export class Sim {
       t.fall = 0;
       k.heading = t.heading;
       k.speed = t.speed;
-      k.x = t.x - Math.cos(t.heading) * stickLength;
-      k.y = t.y - Math.sin(t.heading) * stickLength;
+      const spot = kidSpot(t.x, t.y, t.heading);
+      k.x = spot.x;
+      k.y = spot.y;
       s.pendingSpeed = 0;
       s.pushTimer = 0;
       s.steer = 0;
