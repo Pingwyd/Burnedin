@@ -25,6 +25,11 @@ Burnedin is a browser-first, mobile-first arcade racer (see `README.md`). Severa
 ## "Where to tweak" — required
 Keep `docs/tuning.md` up to date: for every tweakable value or piece of content (game-loop timings, physics tunables, Boost meter, obstacles, scoring, camera, UI sizes, etc.) list **the file path, the setting name, what it changes, and a safe range**. Update it in the same commit as the change. Each session's report must say what was added or changed there.
 
+## Verify before you report done
+- **Tests first, critical paths only.** For game rules and logic, write the failing test before the implementation, then make it pass. Cover the paths that matter (state transitions, physics outcomes, scoring, checkpoints); don't pad the codebase with trivial tests.
+- **Lint and typecheck.** `pnpm lint`, `pnpm typecheck` and `pnpm test` must all pass before you mark a task complete.
+- **Look at it.** For anything visible, run the app, open it in the browser, take screenshots (desktop and a landscape phone-sized viewport) and check them yourself. Don't code blind; say in your report what you checked visually.
+
 ## Working rules
 - Work on your own branch/worktree; don't merge into `main` or push. The planner reviews and merges.
 - Stay within your workstream's files. Propose changes to decisions, glossary or the design doc in your report instead of editing them.
