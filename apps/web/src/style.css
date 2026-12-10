@@ -23,7 +23,7 @@ html, body {
 #ui { position: fixed; inset: 0; pointer-events: none; }
 #ui > * { pointer-events: auto; }
 .hidden { display: none !important; }
-button { font: inherit; color: var(--text); background: rgba(255,255,255,0.1); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; touch-action: manipulation; }
+button { min-height: 36px; font: inherit; color: var(--text); background: rgba(255,255,255,0.1); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; touch-action: manipulation; }
 button.primary { background: var(--accent); color: #231a00; border-color: transparent; font-weight: 700; }
 
 /* HUD */
@@ -49,10 +49,10 @@ button.primary { background: var(--accent); color: #231a00; border-color: transp
 .toolbar { position: absolute; top: calc(var(--safe-t) + 8px); right: calc(var(--safe-r) + 10px); display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
 .seg { display: flex; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .seglabel { padding: 0 8px; font-size: 11px; color: var(--dim); }
-.seg button { border: 0; border-radius: 0; background: transparent; padding: 8px 12px; min-width: 56px; }
+.seg button { border: 0; border-radius: 0; background: transparent; padding: 8px 12px; min-width: 56px; min-height: 48px; }
 .seg button.on { background: var(--accent); color: #231a00; font-weight: 800; }
 .icons { display: flex; gap: 6px; }
-button.icon { width: 40px; height: 36px; padding: 0; font-size: 18px; background: var(--panel); }
+button.icon { width: 48px; height: 48px; padding: 0; font-size: 18px; background: var(--panel); }
 
 /* Touch controls */
 .steerpad { position: absolute; left: calc(var(--safe-l) + 16px); bottom: calc(var(--safe-b) + 16px); width: min(36vw, 300px); height: 96px; border-radius: 48px; background: rgba(255,255,255,0.09); border: 2px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-size: 26px; color: rgba(255,255,255,0.5); touch-action: none; }
@@ -101,7 +101,12 @@ button.fix.alert { background: #b3261e; border-color: #ffb4ab; animation: blink 
 
 @media (max-height: 420px) {
   .speed { font-size: 18px; }
-  .seg button { padding: 6px 10px; }
+  .seg button { padding: 6px 10px; min-height: 48px; }
   .steerpad { height: 84px; }
   button.push { width: 92px; height: 92px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .warning, button.fix.alert { animation: none; }
+  .toast { animation: none; }
 }

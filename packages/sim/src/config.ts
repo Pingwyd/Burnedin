@@ -212,3 +212,55 @@ export function mergeProfile(partial: Partial<Record<string, unknown>> | undefin
   }
   return out;
 }
+
+/**
+ * World rules that are not per-Racer stats: obstacle awareness, corner rewards,
+ * Lost Tyre and Recovering timings, wall response. Tune here; see docs/tuning.md.
+ */
+export const SIM_RULES = {
+  /** Gap (m) between Tyre edge and obstacle edge that counts as a near miss. */
+  nearMissMargin: 1,
+  /** Minimum speed (m/s) for a near miss to count. */
+  nearMissMinSpeed: 5,
+  /** Gap (m) beyond which a hit or awarded obstacle is armed again. */
+  rearmGap: 3,
+  /** Cornering stress (fraction of grip) at which a corner counts as hard, and where it ends. */
+  cornerStartStress: 0.3,
+  cornerEndStress: 0.2,
+  cornerMinSpeed: 4,
+  /** Seconds of hard cornering needed for a clean corner to pay out. */
+  cleanCornerMinTime: 0.7,
+  /** Wall impact (m/s into the wall) below this is a scrape, above it a Collision. */
+  wallHitMinImpact: 2,
+  /** Fraction of speed lost scraping a wall. */
+  wallScrub: 0.15,
+  /** Fraction of the approach angle kept after a wall hit (lower = straighter slide). */
+  wallSlideKeep: 0.35,
+  /** Wall Collision: speed loss fraction, and Wobble gained per m/s of impact (capped at wallWobbleMax). */
+  wallSpeedLoss: 0.35,
+  wallWobblePerImpact: 0.07,
+  wallWobbleMax: 0.5,
+  /** Wall hit hard enough for a Lost Tyre: speed loss and Wobble added. */
+  wallMajorSpeedLoss: 0.5,
+  wallMajorWobble: 0.4,
+  /** Wobble added the moment a Boost starts. */
+  boostStartWobble: 0.05,
+  /** Lost Tyre: seconds to lie down, Tyre slowdown (m/s²), kid slowdown (m/s²), minimum and maximum time before Recovering. */
+  lostFallTime: 0.45,
+  lostTyreDrag: 3.5,
+  kidBrake: 10,
+  lostPause: 0.8,
+  lostMaxTime: 2.5,
+  /** Recovering: distance (m) at which the kid grabs the Tyre, and seconds to stand it up. */
+  pickupDistance: 0.9,
+  pickupTime: 0.5,
+  /** Steer magnitude that starts the run from Ready. */
+  readySteerStart: 0.1,
+  /** How quickly the kid catches up with the Tyre (1/s). */
+  kidFollow: 14,
+  /** Start position as arc length (m) along the track. */
+  startArc: 14,
+  /** Push timing: time since last Push as a fraction of the interval, with the quality it earns. */
+  pushQuality: { spam: 0.35, early: 0.7, good: 1, perfect: 1.15, late: 0.8 },
+  pushWindows: { spamBelow: 0.5, earlyBelow: 0.8, goodBelow: 0.9, perfectUpTo: 1.1, goodUpTo: 1.4 },
+} as const;

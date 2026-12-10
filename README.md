@@ -35,6 +35,8 @@ Other commands:
 - `packages/sim`: the game rules as pure TypeScript (no Phaser, DOM, timers or network). Fixed 60 Hz step, deterministic for the same inputs. All handling numbers live in one typed `StatProfile` (`src/config.ts`), which can be attached to a Tyre or a Character.
 - `apps/web`: Phaser + Vite. It reads input, feeds it to the sim and draws the sim state. Input and HUD are plain DOM over the Phaser canvas.
 
+Where to tweak things: see [docs/tuning.md](docs/tuning.md).
+
 ## Greybox spike controls
 
 | Action | Keyboard | Touch (landscape) |

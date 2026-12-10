@@ -211,6 +211,7 @@ export class UI {
     const wobbling = state.racer === "Wobble";
     this.hud.warning.classList.toggle("show", wobbling);
     this.fixButton.classList.toggle("alert", wobbling);
+    this.fixButton.textContent = wobbling ? "FIX!" : "FIX";
     this.boostButton.classList.toggle("ready", state.boostMeter >= Math.max(profile.boostMinMeter, 0.01));
     this.hud.stats.textContent = `Clean corners ${state.stats.cleanCorners}  Near misses ${state.stats.nearMisses}  Saves ${state.stats.wobblesSaved}  Lost ${state.stats.lostTyres}`;
 

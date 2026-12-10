@@ -24,6 +24,8 @@ export class View {
   private yaw = 0;
   private boost = 0;
   private ready = false;
+  /** Players who ask for reduced motion get no boost zoom or camera pull-back. */
+  private reducedMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // Per-frame derived values.
   private scale = 20;
@@ -65,7 +67,7 @@ export class View {
     this.fx += (focusX + Math.cos(heading) * lead - this.fx) * follow;
     this.fy += (focusY + Math.sin(heading) * lead - this.fy) * follow;
     this.yaw = wrapAngle(this.yaw + wrapAngle(heading - this.yaw) * (1 - Math.exp(-dt * 3.5)));
-    this.boost += ((boosting ? 1 : 0) - this.boost) * (1 - Math.exp(-dt * 4));
+    this.boost += ((boosting && !this.reducedMotion ? 1 : 0) - this.boost) * (1 - Math.exp(-dt * 4));
     this.derive();
   }
 

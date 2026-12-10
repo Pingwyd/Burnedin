@@ -1,4 +1,4 @@
-import { DEFAULT_PROFILE, SIM_CONSTANTS, type StatProfile } from "./config";
+import { DEFAULT_PROFILE, SIM_CONSTANTS, SIM_RULES, type StatProfile } from "./config";
 import { approach, clamp, closestOnSegment, TAU, wrapAngle } from "./math";
 import { queryTrack, sampleTrack, type Obstacle, type Track } from "./track";
 import type { ObstacleStatus, RacerState, SimEvent, SimInput, SimState } from "./types";
@@ -13,33 +13,7 @@ function kidSpot(x: number, y: number, heading: number): { x: number; y: number 
   return { x: x - c * kidBack + s * kidSide, y: y - s * kidBack - c * kidSide };
 }
 
-/** Gap (m) between Tyre edge and obstacle edge that counts as a near miss. */
-const NEAR_MISS_MARGIN = 1.0;
-const NEAR_MISS_MIN_SPEED = 5;
-/** Gap (m) beyond which a hit / awarded obstacle is armed again. */
-const REARM_GAP = 3;
-/** Cornering stress (fraction of grip) that counts as pushing hard, and when a corner ends. */
-const CORNER_START_STRESS = 0.3;
-const CORNER_END_STRESS = 0.2;
-const CORNER_MIN_SPEED = 4;
-const CLEAN_CORNER_MIN_TIME = 0.7;
-/** Wall impact (m/s into the wall) below this is a scrape, above it a Collision. */
-const WALL_HIT_MIN_IMPACT = 2;
-const WALL_SCRUB = 0.15;
-/** Lost Tyre timings. */
-const LOST_FALL_TIME = 0.45;
-const LOST_TYRE_DRAG = 3.5;
-const KID_BRAKE = 10;
-const LOST_PAUSE = 0.8;
-const LOST_MAX_TIME = 2.5;
-const PICKUP_DISTANCE = 0.9;
-const PICKUP_TIME = 0.5;
-/** Steer magnitude that starts the run from Ready. */
-const READY_STEER_START = 0.1;
-/** How quickly the kid catches up with the Tyre while attached (1/s). */
-const KID_FOLLOW = 14;
-/** Arc length of the start position: on the straight, after the first bend's lead-in. */
-const START_S = 14;
+const R = SIM_RULES;
 
 export interface SimOptions {
   track: Track;
@@ -98,7 +72,7 @@ export class Sim {
   }
 
   private initialState(): SimState {
-    const start = sampleTrack(this.track, START_S);
+    const start = sampleTrack(this.track, R.startArc);
     const heading = Math.atan2(start.tangent.y, start.tangent.x);
     return {
       tick: 0,
@@ -120,8 +94,8 @@ export class Sim {
       cornerDirty: false,
       grabbed: false,
       obstacleStatus: this.track.obstacles.map((): ObstacleStatus => 0),
-      progress: { s: START_S, lateral: 0 },
-      trackIndex: START_S,
+      progress: { s: R.startArc, lateral: 0 },
+      trackIndex: R.startArc,
       stats: { distance: 0, cleanCorners: 0, nearMisses: 0, wobblesSaved: 0, collisions: 0, lostTyres: 0, pushes: 0 },
     };
   }
@@ -160,7 +134,7 @@ export class Sim {
     s.prevCorrectHeld = input.correct;
 
     if (s.racer === "Ready") {
-      if (pushPressed || input.boost || Math.abs(input.steer) > READY_STEER_START) {
+      if (pushPressed || input.boost || Math.abs(input.steer) > R.readySteerStart) {
         this.setRacer("Rolling");
       } else {
         return;
@@ -191,7 +165,7 @@ export class Sim {
     s.boosting = wantsBoost;
     if (s.boosting && !wasBoosting) {
       this.events.push({ type: "boostStart" });
-      t.wobble = clamp(t.wobble + 0.05, 0, 1);
+      t.wobble = clamp(t.wobble + R.boostStartWobble, 0, 1);
     }
     if (!s.boosting && wasBoosting) this.events.push({ type: "boostEnd" });
     if (s.boosting) s.boostMeter = Math.max(0, s.boostMeter - p.boostDrain * dt);
@@ -336,7 +310,7 @@ export class Sim {
     const t = s.tyre;
     const k = s.kid;
     const { x: tx, y: ty } = kidSpot(t.x, t.y, t.heading);
-    const f = Math.min(1, KID_FOLLOW * dt);
+    const f = Math.min(1, R.kidFollow * dt);
     k.x += (tx - k.x) * f;
     k.y += (ty - k.y) * f;
     k.heading = wrapAngle(k.heading + wrapAngle(t.heading - k.heading) * f);
@@ -368,12 +342,12 @@ export class Sim {
     if (intoWall <= 0) return;
     s.cornerDirty = true;
     // Slide along the wall: keep part of the angle.
-    t.heading = wrapAngle(tangentAngle + diff * 0.35);
-    t.speed *= 1 - WALL_SCRUB;
+    t.heading = wrapAngle(tangentAngle + diff * R.wallSlideKeep);
+    t.speed *= 1 - R.wallScrub;
     if (intoWall >= p.lostTyreImpact) {
-      this.hit("wall", 0.5, 0.4, true, true);
-    } else if (intoWall >= WALL_HIT_MIN_IMPACT) {
-      this.hit("wall", 0.35, Math.min(0.5, intoWall * 0.07), false, true);
+      this.hit("wall", R.wallMajorSpeedLoss, R.wallMajorWobble, true, true);
+    } else if (intoWall >= R.wallHitMinImpact) {
+      this.hit("wall", R.wallSpeedLoss, Math.min(R.wallWobbleMax, intoWall * R.wallWobblePerImpact), false, true);
     }
   }
 
@@ -388,7 +362,7 @@ export class Sim {
       const gap = hit.dist - o.radius - tyreRadius;
       const status = s.obstacleStatus[i]!;
       if (status >= 2) {
-        if (gap > REARM_GAP) s.obstacleStatus[i] = 0;
+        if (gap > R.rearmGap) s.obstacleStatus[i] = 0;
         continue;
       }
       if (gap < 0) {
@@ -398,7 +372,7 @@ export class Sim {
         this.hit(o.kind, o.speedLoss * scale, o.wobble * scale, major, false);
         continue;
       }
-      if (gap < NEAR_MISS_MARGIN && t.speed >= NEAR_MISS_MIN_SPEED && o.kind !== "bump") {
+      if (gap < R.nearMissMargin && t.speed >= R.nearMissMinSpeed && o.kind !== "bump") {
         s.obstacleStatus[i] = 1;
       } else if (status === 1) {
         // Left the near band without touching: a near miss, if still driving cleanly.
@@ -439,13 +413,13 @@ export class Sim {
     const s = this.state;
     const p = this.profile;
     const driving = s.racer === "Rolling" || s.racer === "Boost";
-    const hard = s.stress >= CORNER_START_STRESS && s.tyre.speed >= CORNER_MIN_SPEED;
+    const hard = s.stress >= R.cornerStartStress && s.tyre.speed >= R.cornerMinSpeed;
     if (hard && driving) {
       s.cornerTime += dt;
       return;
     }
-    if (s.cornerTime > 0 && (s.stress < CORNER_END_STRESS || !driving || s.tyre.speed < CORNER_MIN_SPEED)) {
-      if (driving && !s.cornerDirty && s.cornerTime >= CLEAN_CORNER_MIN_TIME) {
+    if (s.cornerTime > 0 && (s.stress < R.cornerEndStress || !driving || s.tyre.speed < R.cornerMinSpeed)) {
+      if (driving && !s.cornerDirty && s.cornerTime >= R.cleanCornerMinTime) {
         s.stats.cleanCorners++;
         this.gainMeter("cleanCorner", p.fillCleanCorner);
       }
@@ -463,20 +437,20 @@ export class Sim {
     const t = s.tyre;
     const k = s.kid;
 
-    t.fall = Math.min(1, t.fall + dt / LOST_FALL_TIME);
+    t.fall = Math.min(1, t.fall + dt / R.lostFallTime);
     t.tilt = t.fallSide * (Math.PI / 2) * (1 - (1 - t.fall) * (1 - t.fall));
-    t.speed = Math.max(0, t.speed - LOST_TYRE_DRAG * dt);
+    t.speed = Math.max(0, t.speed - R.lostTyreDrag * dt);
     t.heading = wrapAngle(t.heading + t.fallSide * 0.25 * dt);
     t.x += Math.cos(t.heading) * t.speed * dt;
     t.y += Math.sin(t.heading) * t.speed * dt;
     this.keepTyreOnRoad();
 
     // The kid stays on their feet and runs out of momentum.
-    k.speed = Math.max(0, k.speed - KID_BRAKE * dt);
+    k.speed = Math.max(0, k.speed - R.kidBrake * dt);
     k.x += Math.cos(k.heading) * k.speed * dt;
     k.y += Math.sin(k.heading) * k.speed * dt;
 
-    if (s.stateTime >= LOST_PAUSE && (t.speed < 0.3 || s.stateTime >= LOST_MAX_TIME)) {
+    if (s.stateTime >= R.lostPause && (t.speed < 0.3 || s.stateTime >= R.lostMaxTime)) {
       t.speed = 0;
       this.setRacer("Recovering");
     }
@@ -490,7 +464,7 @@ export class Sim {
 
     // Tyre keeps settling if it is still moving.
     if (t.speed > 0) {
-      t.speed = Math.max(0, t.speed - LOST_TYRE_DRAG * dt);
+      t.speed = Math.max(0, t.speed - R.lostTyreDrag * dt);
       t.x += Math.cos(t.heading) * t.speed * dt;
       t.y += Math.sin(t.heading) * t.speed * dt;
       this.keepTyreOnRoad();
@@ -500,7 +474,7 @@ export class Sim {
       const dx = t.x - k.x;
       const dy = t.y - k.y;
       const dist = Math.hypot(dx, dy);
-      if (dist <= PICKUP_DISTANCE) {
+      if (dist <= R.pickupDistance) {
         s.grabbed = true;
         s.stateTime = 0;
         k.speed = 0;
@@ -508,7 +482,7 @@ export class Sim {
       } else {
         k.heading = Math.atan2(dy, dx);
         k.speed = p.recoverRunSpeed;
-        const step = Math.min(dist - PICKUP_DISTANCE + 0.01, k.speed * dt);
+        const step = Math.min(dist - R.pickupDistance + 0.01, k.speed * dt);
         k.x += (dx / dist) * step;
         k.y += (dy / dist) * step;
       }
@@ -516,7 +490,7 @@ export class Sim {
     }
 
     // Grabbed: stand the Tyre back up, then set it rolling along the road.
-    const u = clamp(s.stateTime / PICKUP_TIME, 0, 1);
+    const u = clamp(s.stateTime / R.pickupTime, 0, 1);
     t.fall = 1 - u;
     t.tilt = t.fallSide * (Math.PI / 2) * t.fall;
     if (u >= 1) {
@@ -574,10 +548,12 @@ export class Sim {
  */
 export function pushQuality(sinceLast: number, interval: number): number {
   const r = sinceLast / interval;
-  if (r < 0.5) return 0.35;
-  if (r < 0.8) return 0.7;
-  if (r < 0.9) return 1;
-  if (r <= 1.1) return 1.15;
-  if (r <= 1.4) return 1;
-  return 0.8;
+  const w = R.pushWindows;
+  const q = R.pushQuality;
+  if (r < w.spamBelow) return q.spam;
+  if (r < w.earlyBelow) return q.early;
+  if (r < w.goodBelow) return q.good;
+  if (r <= w.perfectUpTo) return q.perfect;
+  if (r <= w.goodUpTo) return q.good;
+  return q.late;
 }
