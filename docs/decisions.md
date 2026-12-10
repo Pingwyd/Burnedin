@@ -22,3 +22,7 @@ Settled decisions for Burnedin, newest round last. The full spec is [design/mast
 13. **Testing:** dev server reachable on the local network (open on phone over the same Wi-Fi) **and** auto-deploy of `main` to Cloudflare Pages.
 14. **Parallel sessions** each work in their own git worktree/branch; the planner reviews against the doc and merges to `main`.
 15. **Art pipeline:** the user draws concept sketches (possibly one side only, rough animation) into `assets/source/reference/` (PNG or `.aseprite`). The Art session refines them: cleans lines, draws missing views (front/back/side/3-4), and polishes animation. Character ~48 px tall, Tyre ~24 px across.
+
+## Round 3 — 10 Dec 2026
+
+17. **Stats and progression (post-1 January):** default plan: Tyres carry trade-off stats (not strictly better upgrades) unlocked with coins; Characters have no stats; skins for Tyre, Stick and outfit are cosmetic only; no levelling upgrades for now (if added later, solo modes only). **Alternative to playtest:** the reverse, where Characters carry the stats and Tyres are cosmetic. The simulation must therefore treat a stat profile as data that can be attached to either a Tyre or a Character. Nothing here is in the 1 January slice (one Character, one Tyre).
