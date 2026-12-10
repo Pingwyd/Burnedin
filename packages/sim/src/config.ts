@@ -192,6 +192,8 @@ export const SIM_CONSTANTS = {
   dt: 1 / 60,
   /** Max sim steps per advance() call, to avoid a spiral of death after a tab stall. */
   maxStepsPerAdvance: 8,
+  /** Longest frame (s) advance() accepts; longer frames are clamped. */
+  maxFrameSeconds: 0.25,
   tyreRadius: 0.38,
   /** The kid runs beside the Tyre: this far behind it and this far to its left. */
   kidBack: 0.5,

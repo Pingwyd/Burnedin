@@ -1,0 +1,112 @@
+import { SIM_CONSTANTS, SIM_RULES } from "./config";
+import { closestOnSegment, clamp, wrapAngle } from "./math";
+import { gainMeter, stopBoost } from "./boostMeter";
+import { loseTyre, setRacer } from "./racerState";
+import { queryTrack, type Obstacle, type TrackQuery } from "./track";
+import type { SimContext } from "./context";
+
+const { tyreRadius } = SIM_CONSTANTS;
+const R = SIM_RULES;
+
+/** Move the Tyre back inside the road edge by `over` metres, toward the centreline. */
+function pushBackFromWall(ctx: SimContext, q: TrackQuery, over: number): void {
+  const t = ctx.state.tyre;
+  const side = Math.sign(q.lateral); // + left wall, - right wall
+  // Left normal is (ty, -tx).
+  t.x -= side * q.tangent.y * over;
+  t.y -= side * -q.tangent.x * over;
+}
+
+/** Wall contact while rolling: push back, slide along it, and scrape or collide by impact. */
+export function collideWalls(ctx: SimContext): void {
+  const { state: s, profile: p, track } = ctx;
+  const t = s.tyre;
+  const q = queryTrack(track, t.x, t.y, s.trackIndex);
+  s.trackIndex = q.index;
+  const limit = track.halfWidth - tyreRadius;
+  if (Math.abs(q.lateral) <= limit) return;
+
+  const side = Math.sign(q.lateral);
+  pushBackFromWall(ctx, q, Math.abs(q.lateral) - limit);
+
+  // Angle of travel relative to the track tangent (assumes the Racer travels forward).
+  const tangentAngle = Math.atan2(q.tangent.y, q.tangent.x);
+  const diff = wrapAngle(t.heading - tangentAngle);
+  // Moving outward means turning toward the wall: left wall (+) is outward when diff < 0.
+  const intoWall = -side * Math.sin(diff) * t.speed;
+  if (intoWall <= 0) return;
+  s.cornerDirty = true;
+  // Slide along the wall: keep part of the angle.
+  t.heading = wrapAngle(tangentAngle + diff * R.wallSlideKeep);
+  t.speed *= 1 - R.wallScrub;
+  if (intoWall >= p.lostTyreImpact) {
+    hit(ctx, "wall", R.wallMajorSpeedLoss, R.wallMajorWobble, true, true);
+  } else if (intoWall >= R.wallHitMinImpact) {
+    hit(ctx, "wall", R.wallSpeedLoss, Math.min(R.wallWobbleMax, intoWall * R.wallWobblePerImpact), false, true);
+  }
+}
+
+/** A fallen Tyre cannot leave the road: push it back and slow it. */
+export function keepTyreOnRoad(ctx: SimContext): void {
+  const { state: s, track } = ctx;
+  const t = s.tyre;
+  const q = queryTrack(track, t.x, t.y, s.trackIndex);
+  const limit = track.halfWidth - tyreRadius;
+  if (Math.abs(q.lateral) > limit) {
+    pushBackFromWall(ctx, q, Math.abs(q.lateral) - limit);
+    t.speed *= 0.6;
+  }
+}
+
+/** Obstacle contact, near-miss detection and re-arming. */
+export function collideObstacles(ctx: SimContext): void {
+  const { state: s, profile: p } = ctx;
+  const t = s.tyre;
+  const obstacles = ctx.track.obstacles;
+  for (let i = 0; i < obstacles.length; i++) {
+    const o = obstacles[i]!;
+    const contact = closestOnSegment(t.x, t.y, o.a.x, o.a.y, o.b.x, o.b.y);
+    const gap = contact.dist - o.radius - tyreRadius;
+    const status = s.obstacleStatus[i]!;
+    if (status >= 2) {
+      if (gap > R.rearmGap) s.obstacleStatus[i] = 0;
+      continue;
+    }
+    if (gap < 0) {
+      s.obstacleStatus[i] = 2;
+      const scale = o.speedScaled ? Math.pow(t.speed / p.topSpeed, 2) : 1;
+      const major = o.solid && t.speed >= p.lostTyreImpact;
+      hit(ctx, o.kind, o.speedLoss * scale, o.wobble * scale, major, false);
+      continue;
+    }
+    if (gap < R.nearMissMargin && t.speed >= R.nearMissMinSpeed && o.kind !== "bump") {
+      s.obstacleStatus[i] = 1;
+    } else if (status === 1) {
+      // Left the near band without touching: a near miss, if still driving cleanly.
+      s.obstacleStatus[i] = 3;
+      if (s.racer === "Rolling" || s.racer === "Boost") {
+        s.stats.nearMisses++;
+        gainMeter(ctx, "nearMiss", p.fillNearMiss);
+      }
+    }
+  }
+}
+
+/** Effects of a hit: speed loss, Wobble, then a Collision or (if major) a Lost Tyre. */
+function hit(ctx: SimContext, source: "wall" | Obstacle["kind"], speedLoss: number, wobble: number, major: boolean, wall: boolean): void {
+  const { state: s, profile: p } = ctx;
+  const t = s.tyre;
+  s.stats.collisions++;
+  s.cornerDirty = true;
+  s.pendingSpeed = 0;
+  t.speed *= 1 - clamp(speedLoss * p.collisionPenalty, 0, 0.95);
+  t.wobble = clamp(t.wobble + wobble, 0, 1);
+  ctx.events.push({ type: "collision", source, major });
+  if (major) {
+    loseTyre(ctx);
+    return;
+  }
+  stopBoost(ctx);
+  if (!wall || s.racer !== "Collision") setRacer(ctx, "Collision");
+  else s.stateTime = 0;
+}
