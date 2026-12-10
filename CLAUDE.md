@@ -15,6 +15,7 @@ Burnedin is a browser-first, mobile-first arcade racer (see `README.md`). Severa
 - **Efficient.** It must run smoothly on budget Android phones in mobile Chrome; avoid per-frame allocations and needless work in hot loops.
 - **Pure simulation.** Game rules live in `packages/sim` with no Phaser/DOM/network imports (ADR 0001).
 - **Data, not hard-coding.** Every gameplay number lives in a typed config/content file, never inline in logic.
+- **No magic numbers anywhere.** Any literal with meaning (sizes, colours, timings, speeds, offsets, thresholds, counts), in sim, rendering or UI, gets a named constant or config entry. Only self-evident values like 0, 1, -1, 2 in `x / 2`, or array indices are exempt. Tweakable ones are listed in `docs/tuning.md`.
 
 ## UI/UX standards
 - Follow standard usability principles: visible state and immediate feedback, consistency, clear affordances, error prevention, minimal clutter, readable hierarchy.
@@ -29,6 +30,11 @@ Keep `docs/tuning.md` up to date: for every tweakable value or piece of content 
 - **Tests first, critical paths only.** For game rules and logic, write the failing test before the implementation, then make it pass. Cover the paths that matter (state transitions, physics outcomes, scoring, checkpoints); don't pad the codebase with trivial tests.
 - **Lint and typecheck.** `pnpm lint`, `pnpm typecheck` and `pnpm test` must all pass before you mark a task complete.
 - **Look at it.** For anything visible, run the app, open it in the browser, take screenshots (desktop and a landscape phone-sized viewport) and check them yourself. Don't code blind; say in your report what you checked visually.
+
+## Sessions and handoff
+- **One fresh session per task.** Workstreams (Core, Art, UI, Audio, Content) are lanes, not endless chats.
+- **Start** by reading this file, `docs/decisions.md`, and your lane's handoff file `docs/workstreams/<lane>.md` (if it exists). Read only the code your task names.
+- **Finish** by updating `docs/workstreams/<lane>.md`: current state, what was built and where it lives, gotchas, and the suggested next task. Keep it short, since the next session reads it cold.
 
 ## Working rules
 - Work on your own branch/worktree; don't merge into `main` or push. The planner reviews and merges.
