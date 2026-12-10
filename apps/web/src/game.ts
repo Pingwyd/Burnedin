@@ -1,61 +1,100 @@
 import { createGreyboxTrack, Sim } from "@burnedin/sim";
-import type Phaser from "phaser";
+import type { PerspectiveCamera, Scene } from "three";
+import { createChaseCamera, snapChaseCamera, stepChaseCamera, type ChaseCameraOutput, type ChaseTarget } from "./camera/chaseCamera";
+import type { CameraTuning } from "./camera/cameraTuning";
+import { GameRenderer } from "./engine/gameRenderer";
+import { createCamera, createScene } from "./engine/createScene";
 import { InputState } from "./input";
-import { drawWorld, interpolatedPose } from "./render";
+import { createPlaceholderSprite } from "./racer/characterSprite";
+import { createPose, interpolatePose } from "./racer/pose";
+import { RacerView } from "./racer/racerView";
 import { loadSettings } from "./settings";
-import { UI } from "./ui";
-import { View } from "./view";
+import { UI } from "./ui/ui";
+import { createTrackWorld } from "./world/trackWorld";
 
-/** Glue between the pure sim, input, camera, drawing and HUD. Phaser only provides the loop and canvas. */
+/** Glue: input -> sim.advance -> interpolated pose -> chase camera -> draw -> HUD. Holds no rules. */
 export class Game {
   readonly settings = loadSettings();
   readonly sim = new Sim({ track: createGreyboxTrack(), profile: this.settings.profile });
   readonly input = new InputState();
-  readonly view = new View();
-  readonly ui: UI;
+  readonly scene: Scene = createScene();
+  readonly camera: PerspectiveCamera = createCamera(this.settings.camera.fov);
+  private readonly gameRenderer: GameRenderer;
+  private readonly racer = new RacerView(createPlaceholderSprite());
+  private readonly ui: UI;
 
-  constructor(uiRoot: HTMLElement) {
-    this.view.setMode(this.settings.camera);
-    this.ui = new UI(uiRoot, {
+  private readonly pose = createPose();
+  private readonly chase = createChaseCamera();
+  private readonly chaseOut: ChaseCameraOutput = { x: 0, y: 0, z: 0, lookX: 0, lookY: 0, lookZ: 0, fov: 0, yaw: 0 };
+  private readonly target: ChaseTarget = { x: 0, z: 0, heading: 0, speed: 0, boosting: false };
+  /** Camera tuning with the Boost effects removed, used when the player prefers reduced motion. */
+  private readonly calmTuning: CameraTuning = { ...this.settings.camera };
+  private readonly reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  private appliedFov = 0;
+
+  constructor(gameRoot: HTMLElement, uiRoot: HTMLElement) {
+    this.gameRenderer = new GameRenderer(gameRoot, this.camera);
+    this.scene.add(createTrackWorld(this.sim.track), this.racer.object);
+    this.ui = new UI({
+      root: uiRoot,
       settings: this.settings,
       input: this.input,
-      onCamera: (mode) => this.view.setMode(mode),
-      onPushMode: () => {},
+      renderer: this.gameRenderer.renderer,
+      showFps: import.meta.env.DEV,
       onReset: () => this.reset(),
     });
     this.input.onCommand = (cmd) => {
-      if (cmd === "camera") this.ui.toggleCamera();
-      else if (cmd === "pushMode") this.ui.togglePushMode();
+      if (cmd === "pushMode") this.ui.togglePushMode();
       else if (cmd === "reset") this.reset();
       else this.ui.togglePanel();
     };
+    this.reset();
   }
 
   reset(): void {
     this.sim.reset();
-    this.view.snap();
+    interpolatePose(this.sim, this.pose);
+    this.fillTarget();
+    snapChaseCamera(this.chase, this.target);
   }
 
-  resize(w: number, h: number): void {
-    this.view.resize(w, h);
-  }
-
-  frame(dtSeconds: number, g: Phaser.GameObjects.Graphics): void {
-    const { sim, view } = this;
-    sim.advance(dtSeconds, this.input.read(this.settings.autoPush));
+  /** One frame. In the browser the loop calls it; tests and screenshots can call it by hand. */
+  frame(frameSeconds: number): void {
+    const { sim, pose, chaseOut } = this;
+    sim.advance(frameSeconds, this.input.read(this.settings.autoPush));
     const events = sim.drainEvents();
 
-    const pose = interpolatedPose(sim);
-    const t = sim.state.tyre;
-    view.update(
-      Math.min(dtSeconds, 0.1),
-      (pose.kidX + pose.tyreX) / 2,
-      (pose.kidY + pose.tyreY) / 2,
-      pose.tyreHeading,
-      sim.state.racer === "Boost",
-    );
-    drawWorld(g, view, sim, pose, sim.profile);
-    this.ui.update(sim.state, sim.profile, events);
-    void t;
+    interpolatePose(sim, pose);
+    this.fillTarget();
+    stepChaseCamera(this.chase, this.target, frameSeconds, this.activeTuning(), chaseOut);
+    this.camera.position.set(chaseOut.x, chaseOut.y, chaseOut.z);
+    this.camera.lookAt(chaseOut.lookX, chaseOut.lookY, chaseOut.lookZ);
+    if (chaseOut.fov !== this.appliedFov) {
+      this.appliedFov = chaseOut.fov;
+      this.camera.fov = chaseOut.fov;
+      this.camera.updateProjectionMatrix();
+    }
+
+    this.racer.update(pose, sim.state, frameSeconds, chaseOut.x, chaseOut.z);
+    this.gameRenderer.render(this.scene);
+    this.ui.update(sim.state, sim.profile, events, frameSeconds);
+  }
+
+  private fillTarget(): void {
+    const { pose, target, sim } = this;
+    // Follow the middle of the kid and the Tyre, along the Tyre's heading.
+    target.x = (pose.kidX + pose.tyreX) / 2;
+    target.z = (pose.kidZ + pose.tyreZ) / 2;
+    target.heading = pose.tyreHeading;
+    target.speed = sim.state.tyre.speed;
+    target.boosting = sim.state.racer === "Boost";
+  }
+
+  private activeTuning(): CameraTuning {
+    if (!this.reducedMotion.matches) return this.settings.camera;
+    Object.assign(this.calmTuning, this.settings.camera);
+    this.calmTuning.boostFov = 0;
+    this.calmTuning.boostPullBack = 0;
+    return this.calmTuning;
   }
 }

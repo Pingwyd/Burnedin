@@ -14,8 +14,8 @@ export class InputState {
   private pushLatch = false;
   private correctLatch = false;
   private steerLatch = 0;
-  /** Called for one-shot keyboard commands (camera, push mode, reset, panel...). */
-  onCommand: (cmd: "camera" | "pushMode" | "reset" | "panel") => void = () => {};
+  /** Called for one-shot keyboard commands (push mode, reset, panel). */
+  onCommand: (cmd: "pushMode" | "reset" | "panel") => void = () => {};
 
   constructor() {
     window.addEventListener("keydown", (e) => this.keyDown(e));
@@ -44,9 +44,6 @@ export class InputState {
       case "ArrowDown":
       case "KeyS":
         this.correctLatch = true;
-        break;
-      case "KeyC":
-        this.onCommand("camera");
         break;
       case "KeyP":
         this.onCommand("pushMode");

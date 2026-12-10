@@ -18,7 +18,7 @@ function lanBanner(): Plugin {
         const out = [
           "",
           line,
-          "  BURNEDIN greybox spike",
+          "  BURNEDIN greybox (Three.js)",
           "",
           urls.length
             ? "  PLAY ON YOUR PHONE (same Wi-Fi), open one of:\n" + urls.map((u) => `      ${u}`).join("\n")
@@ -41,10 +41,10 @@ export default defineConfig({
   preview: { host: true, port: 4173 },
   build: {
     target: "es2022",
-    chunkSizeWarningLimit: 1600,
+    chunkSizeWarningLimit: 800,
     rollupOptions: {
       output: {
-        manualChunks: (id) => (id.includes("node_modules") && id.includes("phaser") ? "phaser" : undefined),
+        manualChunks: (id) => (id.includes("node_modules") && id.includes("three") ? "three" : undefined),
       },
     },
   },
