@@ -1,0 +1,21 @@
+{
+  "name": "burnedin",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Burnedin: browser-first arcade racer by Pixx Labs",
+  "type": "module",
+  "packageManager": "pnpm@12.28.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @burnedin/web dev",
+    "build": "pnpm --filter @burnedin/web build",
+    "preview": "pnpm --filter @burnedin/web preview",
+    "test": "node scripts/check-sim-purity.mjs && pnpm --filter @burnedin/sim test",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0"
+  }
+}

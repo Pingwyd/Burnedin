@@ -13,3 +13,15 @@ Desktop.ini
 .claude/settings.local.json
 
 # Engine-specific ignores get added once the engine is chosen
+
+# Node / build
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+coverage/
+.cache/
+.eslintcache
+npm-debug.log*
+pnpm-debug.log*
+.pnpm-store/
