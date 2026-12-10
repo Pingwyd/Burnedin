@@ -26,6 +26,7 @@ Other commands:
 | Command | What it does |
 | --- | --- |
 | `pnpm test` | Sim purity check (ADR 0001) plus the Vitest suite in `packages/sim` |
+| `pnpm lint` | ESLint (TypeScript rules, plus bans on browser globals and nondeterminism in `packages/sim`) |
 | `pnpm typecheck` | TypeScript check of every package |
 | `pnpm build` | Type-checks and builds the static site to `apps/web/dist` |
 | `pnpm preview` | Serves the production build locally (port 4173, also on the LAN) |

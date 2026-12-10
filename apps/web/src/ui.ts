@@ -84,7 +84,7 @@ export class UI {
     private root: HTMLElement,
     private hooks: UIHooks,
   ) {
-    const { settings, input } = hooks;
+    const { input } = hooks;
 
     // --- HUD, top left
     const hud = el("div", "hud");
