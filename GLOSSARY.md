@@ -74,6 +74,14 @@ _Avoid_: multiplayer, online mode, PvP
 
 ## Track
 
+**Track**:
+A playable course, built from **Street kit** pieces: a closed loop for **Circuit Race**, or endless segments for **Street Run**.
+_Avoid_: map, level, course
+
+**Street kit**:
+The reusable set of low-poly Nigerian street pieces (road sections, gutters, kiosks, walls, gates) that every **Track** is assembled from.
+_Avoid_: tileset, asset pack
+
 **Checkpoint**:
 An ordered gate on a circuit; a **Lap** only counts when every Checkpoint was passed in sequence.
 _Avoid_: gate, waypoint

@@ -6,7 +6,7 @@ Settled decisions for Burnedin, newest round last. The full spec is [design/mast
 
 1. **1 January 2027 = public proof-of-fun** (doc's Phase 1 vertical slice): one character, one tyre, Street Run and one basic Circuit Race vs AI, all offline. Race Your Guys, garage and full roster come after. (Resolves doc D05.)
 2. **Name is Burnedin** everywhere: code, repo, UI. "Rolling Tyre" is retired. D10 may revisit before a commercial launch.
-3. **Stack:** Phaser + TypeScript + Vite, pnpm monorepo. Start with only `apps/web` and `packages/sim`. Colyseus server waits for multiplayer. See [ADR 0001](adr/0001-pure-simulation-package.md).
+3. **Stack:** ~~Phaser~~ Three.js (superseded in round 4, ADR 0002) + TypeScript + Vite, pnpm monorepo. Start with only `apps/web` and `packages/sim`. Colyseus server waits for multiplayer. See [ADR 0001](adr/0001-pure-simulation-package.md).
 4. **First Core task is a greybox spike:** child and separate upright tyre as plain shapes, with in-game toggles for fixed 3/4 vs chase camera and auto vs manual push. No art in the game until the handling is approved as fun. (Feeds doc D01, D02.)
 5. **Art:** pixel art is the prototype style only; final style decided after playtests. The Art session starts now, in parallel, on one character and one tyre from the user's reference pixel art, following the doc's animation list.
 6. **Team:** the user (product owner, playtester, reference-art source) plus Claude sessions. No other committers for now.
@@ -26,6 +26,13 @@ Settled decisions for Burnedin, newest round last. The full spec is [design/mast
 ## Round 3 — 10 Dec 2026
 
 16. **Boost source:** a Boost meter that fills through skilled driving (clean corners, near misses, a Wobble corrected without a Lost Tyre), Asphalt-nitro style, in every mode. It replaces the doc's "push stamina": there is one meter, not two. Boost pickups (doc's "Pure Water Boost") arrive later as a Circuit Race item. The spike has the meter only.
-18. **Session start order:** Core starts now on the greybox spike; Art starts when the first sketch (main kid mid-push with Stick and Tyre, side view) lands in `assets/source/reference/`.
+18. **Session start order (superseded in part by round 4):** Core starts now on the greybox spike; Art starts when the first sketch (main kid mid-push with Stick and Tyre, side view) lands in `assets/source/reference/`.
 
 17. **Stats and progression (post-1 January):** default plan: Tyres carry trade-off stats (not strictly better upgrades) unlocked with coins; Characters have no stats; skins for Tyre, Stick and outfit are cosmetic only; no levelling upgrades for now (if added later, solo modes only). **Alternative to playtest:** the reverse, where Characters carry the stats and Tyres are cosmetic. The simulation must therefore treat a stat profile as data that can be attached to either a Tyre or a Character. Nothing here is in the 1 January slice (one Character, one Tyre).
+
+## Round 4 — 10 Dec 2026
+
+19. **Rendering: real 3D with Three.js** ([ADR 0002](adr/0002-threejs-low-poly-with-sprite-characters.md)). Low-poly 3D environments; Characters are 2D sprites facing the camera. The camera is a Beach Buggy / Asphalt-style chase camera behind the Racer, near road level, looking down the road. This replaces the doc's Phaser 2D runtime and its "no live 3D" rule.
+20. **Same repo; replace only the drawing layer.** `packages/sim` is kept and split into smaller modules now. The Phaser renderer and UI in `apps/web` are rebuilt for Three.js, not refactored.
+21. **Tracks are made from a street kit.** Per Track the user provides (a) a rough top-down layout sketch (road shape, shortcuts, hazards, start line) and (b) mood references (own sketches or photos of Nigerian streets). The Art/Content lane builds a reusable low-poly kit of Nigerian street pieces (road sections, gutters, kiosks, walls, gates, trees, fictional signboards) and assembles each Track from it. First Track: "The Compound Run" (doc §6.1).
+22. **Workflow:** one fresh session per task; each lane's memory lives in `docs/workstreams/<lane>.md` (see `CLAUDE.md`). No magic numbers anywhere in code.

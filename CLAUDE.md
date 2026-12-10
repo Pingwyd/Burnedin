@@ -13,7 +13,7 @@ Burnedin is a browser-first, mobile-first arcade racer (see `README.md`). Severa
 - **Simple first.** Write the plainest code that does the job. Modularise when there is a real second use or a clear boundary (simulation vs rendering vs input vs UI), not speculatively. No abstraction without a reason you could state in one sentence.
 - **Readable and reusable.** Clear names from the glossary, small functions, no clever tricks, comments only where the *why* isn't obvious.
 - **Efficient.** It must run smoothly on budget Android phones in mobile Chrome; avoid per-frame allocations and needless work in hot loops.
-- **Pure simulation.** Game rules live in `packages/sim` with no Phaser/DOM/network imports (ADR 0001).
+- **Pure simulation.** Game rules live in `packages/sim` with no rendering-engine/DOM/network imports (ADR 0001). Rendering is Three.js (ADR 0002).
 - **Data, not hard-coding.** Every gameplay number lives in a typed config/content file, never inline in logic.
 - **No magic numbers anywhere.** Any literal with meaning (sizes, colours, timings, speeds, offsets, thresholds, counts), in sim, rendering or UI, gets a named constant or config entry. Only self-evident values like 0, 1, -1, 2 in `x / 2`, or array indices are exempt. Tweakable ones are listed in `docs/tuning.md`.
 
