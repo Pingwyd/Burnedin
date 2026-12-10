@@ -192,6 +192,8 @@ export const SIM_CONSTANTS = {
   dt: 1 / 60,
   /** Max sim steps per advance() call, to avoid a spiral of death after a tab stall. */
   maxStepsPerAdvance: 8,
+  /** Longest frame (s) advance() accepts; longer frames are clamped. */
+  maxFrameSeconds: 0.25,
   tyreRadius: 0.38,
   /** The kid runs beside the Tyre: this far behind it and this far to its left. */
   kidBack: 0.5,
@@ -260,7 +262,82 @@ export const SIM_RULES = {
   kidFollow: 14,
   /** Start position as arc length (m) along the track. */
   startArc: 14,
-  /** Push timing: time since last Push as a fraction of the interval, with the quality it earns. */
+  /**
+   * Push strength multiplier earned by each timing band (see pushWindows):
+   * spam = tapping far too fast, early, good, perfect = right on the interval, late = waited too long.
+   */
   pushQuality: { spam: 0.35, early: 0.7, good: 1, perfect: 1.15, late: 0.8 },
+  /**
+   * Push timing bands as a fraction of the Push interval (time since the last
+   * Push / interval), in rising order: below spamBelow is spam, up to earlyBelow
+   * early, up to goodBelow good, up to perfectUpTo perfect, up to goodUpTo good
+   * again, beyond that late.
+   */
   pushWindows: { spamBelow: 0.5, earlyBelow: 0.8, goodBelow: 0.9, perfectUpTo: 1.1, goodUpTo: 1.4 },
+
+  /** Calm Wobble decay is wobbleDecay x (wobbleDecayBase + stability) per second. */
+  wobbleDecayBase: 0.4,
+  /** One correction tap removes correctStrength x (correctionBase + stability) Wobble. */
+  correctionBase: 0.5,
+  /** Wobble level above which a correction tap counts as effective (the "correct" event's flag). */
+  effectiveCorrectionMin: 0.05,
+  /** Wobble oscillation speed (rad/s) at Wobble 0, and extra rad/s per unit of Wobble. */
+  wobblePhaseBaseRate: 5,
+  wobblePhaseRatePerWobble: 9,
+  /** The sideways drift swings at this fraction of the visual wobble phase (slower than the tilt). */
+  wobbleDriftPhaseFactor: 0.5,
+  /** Above the speed cap the Tyre sheds speed at overspeedDragRate x the excess, plus overspeedDragConstant (m/s²). */
+  overspeedDragRate: 2,
+  overspeedDragConstant: 0.5,
+  /** A Boost cannot start from a meter at or below this, even if boostMinMeter is 0. */
+  boostMeterEpsilon: 1e-6,
+  /** Cap on the fraction of speed one hit can remove, after the Racer's collisionPenalty. */
+  maxHitSpeedLoss: 0.95,
+  /** Lost Tyre: the fallen Tyre veers this fast (rad/s) toward its falling side. */
+  fallenTyreTurnRate: 0.25,
+  /** Lost Tyre ends (after lostPause) once the Tyre has slowed below this speed (m/s). */
+  settledSpeed: 0.3,
+  /** Lean angle (rad) of a Tyre lying on the ground. */
+  lyingTilt: Math.PI / 2,
+  /** A fallen Tyre pushed back onto the road keeps this fraction of its speed. */
+  offRoadSpeedKeep: 0.6,
+  /** The running kid stops this far (m) inside pickupDistance so it never overshoots the Tyre. */
+  pickupOvershoot: 0.01,
+} as const;
+
+/** Per-kind obstacle numbers. Added to every Obstacle of that kind when a Track is built. */
+export type ObstacleKind = "pothole" | "stone" | "bump";
+
+export interface ObstacleTemplate {
+  /** Collision radius (m); the obstacle is a capsule grown by this. */
+  radius: number;
+  /** Fraction of speed lost on contact (before the Racer's collisionPenalty). */
+  speedLoss: number;
+  /** Wobble added on contact. */
+  wobble: number;
+  /** If true, speedLoss and wobble scale with (speed / topSpeed)². */
+  speedScaled: boolean;
+  /** Solid obstacles can cause a Lost Tyre at high impact speed. */
+  solid: boolean;
+}
+
+export const OBSTACLE_TEMPLATES: Record<ObstacleKind, ObstacleTemplate> = {
+  pothole: { radius: 0.75, speedLoss: 0.4, wobble: 0.28, speedScaled: false, solid: false },
+  stone: { radius: 0.5, speedLoss: 0.55, wobble: 0.45, speedScaled: false, solid: true },
+  bump: { radius: 0.3, speedLoss: 0.2, wobble: 0.55, speedScaled: true, solid: false },
+};
+
+/** How a Track is built from its control points and how it is searched. */
+export const TRACK_RULES = {
+  /** Spline samples per metre of control-point distance while building, and the minimum per span. */
+  splineStepsPerMetre: 2,
+  splineMinSteps: 8,
+  /** Spacing (m) of the resampled centreline points. */
+  pointSpacing: 1,
+  /** queryTrack searches this many centreline points either side of the hint index. */
+  querySearchWindow: 24,
+  /** If the windowed best match is farther than this many road half-widths, search the whole loop. */
+  queryFallbackHalfWidths: 3,
+  /** A speed bump spans the road: its half-length is this many road half-widths. */
+  bumpHalfLengthInHalfWidths: 1,
 } as const;

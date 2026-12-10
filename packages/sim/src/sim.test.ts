@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createGreyboxTrack, DEFAULT_PROFILE, mergeProfile, NEUTRAL_INPUT, Sim, SIM_CONSTANTS, TUNABLES, type SimInput, type StatProfile } from "./index";
+import { createGreyboxTrack, DEFAULT_PROFILE, sampleTrack, mergeProfile, NEUTRAL_INPUT, Sim, SIM_CONSTANTS, TUNABLES, type SimInput, type StatProfile } from "./index";
 
 /** Each Sim gets its own Track so tests can edit obstacles freely. */
 const fresh = createGreyboxTrack;
@@ -455,5 +455,36 @@ describe("track", () => {
     expect(track.obstacles.length).toBeGreaterThanOrEqual(8);
     const kinds = new Set(track.obstacles.map((o) => o.kind));
     expect(kinds).toEqual(new Set(["pothole", "stone", "bump"]));
+  });
+});
+
+describe("wall hits and the interpolated pose", () => {
+  /** A Rolling Tyre at the left road edge, heading `angle` rad into the wall. */
+  function atLeftWall(angle: number, speed: number): Sim {
+    const sim = bareTrackSim();
+    const at = sampleTrack(sim.track, 20);
+    const limit = sim.track.halfWidth - SIM_CONSTANTS.tyreRadius;
+    const t = sim.state.tyre;
+    t.x = at.x + at.tangent.y * (limit - 0.05);
+    t.y = at.y - at.tangent.x * (limit - 0.05);
+    t.heading = Math.atan2(at.tangent.y, at.tangent.x) - angle;
+    t.speed = speed;
+    sim.state.racer = "Rolling";
+    return sim;
+  }
+
+  it("never moves the Tyre further across a wall hit than its speed allows in one step", () => {
+    for (const speed of [6, 11, 15]) {
+      for (const angle of [0.05, 0.3, 0.6, 1.0, 1.4]) {
+        const sim = atLeftWall(angle, speed);
+        for (let n = 0; n < 40; n++) {
+          const speedBefore = sim.state.tyre.speed;
+          sim.step(input());
+          const moved = Math.hypot(sim.state.tyre.x - sim.prev.tyreX, sim.state.tyre.y - sim.prev.tyreY);
+          // The pose interpolated at any alpha lies on the straight line prev -> state, so this bounds it too.
+          expect(moved, `speed ${speed}, angle ${angle}, step ${n}`).toBeLessThanOrEqual(speedBefore * dt + 1e-9);
+        }
+      }
+    }
   });
 });

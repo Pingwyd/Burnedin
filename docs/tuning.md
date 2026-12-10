@@ -74,6 +74,19 @@ File: `packages/sim/src/config.ts`, object `SIM_RULES`. Not on the tuning panel;
 | `kidFollow` | 14 /s | 6 to 30 | How tightly the kid tracks the Tyre |
 | `startArc` | 14 m | 5 to track length | Start position along the track |
 | `pushQuality`, `pushWindows` | see file | qualities 0.2 to 1.4; windows are fractions of the Push interval, in rising order | How much each Push timing earns (spam, early, good, perfect, late) |
+| `wobbleDecayBase` | 0.4 | 0.1 to 1 | Calm Wobble decay is `wobbleDecay x (this + stability)`; higher = calms faster |
+| `correctionBase` | 0.5 | 0.2 to 1 | A correction tap removes `correctStrength x (this + stability)` Wobble |
+| `effectiveCorrectionMin` | 0.05 | 0 to 0.2 | Wobble needed for a tap to count as an effective correction (feedback only) |
+| `wobblePhaseBaseRate`, `wobblePhaseRatePerWobble` | 5, 9 rad/s | 2 to 10, 3 to 20 | How fast the Tyre wobbles (tilt and sway); faster as Wobble grows |
+| `wobbleDriftPhaseFactor` | 0.5 | 0.25 to 1 | How slowly the sideways drift swings compared with the tilt |
+| `overspeedDragRate`, `overspeedDragConstant` | 2, 0.5 m/s2 | 0.5 to 6, 0 to 2 | How fast speed above the cap (after Boost ends) bleeds away |
+| `boostMeterEpsilon` | 1e-6 | leave | Meter floor so a Boost never starts from an empty meter |
+| `maxHitSpeedLoss` | 0.95 | 0.5 to 1 | Most speed one hit can remove, whatever the penalty |
+| `fallenTyreTurnRate` | 0.25 rad/s | 0 to 1 | How much a fallen Tyre veers toward the side it fell |
+| `settledSpeed` | 0.3 m/s | 0.1 to 1 | Fallen Tyre counts as stopped below this speed |
+| `lyingTilt` | PI/2 rad | leave | Lean of a Tyre lying on the ground (visual) |
+| `offRoadSpeedKeep` | 0.6 | 0.2 to 0.9 | Speed a fallen Tyre keeps when pushed back onto the road |
+| `pickupOvershoot` | 0.01 m | leave | Gap so the running kid stops just inside pickup distance |
 
 ## 3. Fixed simulation constants
 
@@ -83,6 +96,7 @@ File: `packages/sim/src/config.ts`, object `SIM_CONSTANTS`.
 | --- | --- | --- | --- |
 | `dt` | 1/60 s | 1/120 to 1/30 | Fixed step. Changing it changes handling feel and breaks replay comparisons |
 | `maxStepsPerAdvance` | 8 | 3 to 15 | Catch-up steps per frame after a stall |
+| `maxFrameSeconds` | 0.25 s | 0.1 to 0.5 | Longest frame `advance()` accepts (longer is clamped) |
 | `tyreRadius` | 0.38 m | 0.3 to 0.5 | Tyre size for collisions and drawing |
 | `kidBack`, `kidSide` | 0.5, 0.95 m | 0.2 to 1.2 | Where the kid runs relative to the Tyre (behind, left) |
 | `maxTilt` | 0.62 rad | 0.3 to 1.0 | Visual lean at full Wobble |
@@ -96,7 +110,17 @@ File: `packages/sim/src/track.ts`.
 | `GREYBOX_TRACK_DEF.halfWidth` | Road half-width (default 4.5 m) | 3.5 to 7 |
 | `GREYBOX_TRACK_DEF.control` | Closed loop of control points (metres). Keep bends no tighter than about 5 m radius or the inside edge folds | any closed loop |
 | `GREYBOX_TRACK_DEF.obstacles` | Obstacle list: `kind` (pothole, stone, bump), `at` (0 to 1 along the loop), `offset` (m from centre, + is left) | offset within halfWidth minus 1 |
-| `OBSTACLE_TEMPLATES` | Per kind: `radius`, `speedLoss`, `wobble`, `speedScaled`, `solid` (pothole 0.75, 0.4, 0.28; stone 0.5, 0.55, 0.45, solid; bump 0.3, 0.2, 0.55, speed-scaled) | speedLoss 0 to 0.9, wobble 0 to 0.8 |
+| `OBSTACLE_TEMPLATES` (in `config.ts`) | Per kind: `radius`, `speedLoss`, `wobble`, `speedScaled`, `solid` (pothole 0.75, 0.4, 0.28; stone 0.5, 0.55, 0.45, solid; bump 0.3, 0.2, 0.55, speed-scaled) | speedLoss 0 to 0.9, wobble 0 to 0.8 |
+
+### Track building and search (`TRACK_RULES` in `config.ts`)
+
+| Setting | Default | Safe range | What it changes |
+| --- | --- | --- | --- |
+| `splineStepsPerMetre`, `splineMinSteps` | 2, 8 | 1 to 4, 4 to 16 | Smoothness of the curve built from control points |
+| `pointSpacing` | 1 m | 0.5 to 2 | Spacing of centreline points; also the precision of track progress |
+| `querySearchWindow` | 24 points | 8 to 60 | How far around the last position the nearest-road search looks (speed vs. safety at high speed) |
+| `queryFallbackHalfWidths` | 3 | 2 to 6 | Distance (road half-widths) beyond which the search covers the whole loop |
+| `bumpHalfLengthInHalfWidths` | 1 | 0.5 to 1 | Speed bump length across the road |
 
 ## 5. Camera
 

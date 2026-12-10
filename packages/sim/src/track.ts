@@ -1,21 +1,11 @@
+import { OBSTACLE_TEMPLATES, TRACK_RULES, type ObstacleKind, type ObstacleTemplate } from "./config";
 import type { Vec2 } from "./math";
 
-export type ObstacleKind = "pothole" | "stone" | "bump";
-
 /** An obstacle is a capsule: a segment a-b grown by `radius` (a circle when a == b). */
-export interface Obstacle {
+export interface Obstacle extends ObstacleTemplate {
   kind: ObstacleKind;
   a: Vec2;
   b: Vec2;
-  radius: number;
-  /** Fraction of speed lost on contact (before the Racer's collisionPenalty). */
-  speedLoss: number;
-  /** Wobble added on contact. */
-  wobble: number;
-  /** If true, speedLoss and wobble scale with (speed / topSpeed)². */
-  speedScaled: boolean;
-  /** Solid obstacles can cause a Lost Tyre at high impact speed. */
-  solid: boolean;
 }
 
 export interface Track {
@@ -38,12 +28,6 @@ export interface TrackDef {
   obstacles: { kind: ObstacleKind; at: number; offset: number }[];
 }
 
-const OBSTACLE_TEMPLATES: Record<ObstacleKind, Omit<Obstacle, "a" | "b" | "kind">> = {
-  pothole: { radius: 0.75, speedLoss: 0.4, wobble: 0.28, speedScaled: false, solid: false },
-  stone: { radius: 0.5, speedLoss: 0.55, wobble: 0.45, speedScaled: false, solid: true },
-  bump: { radius: 0.3, speedLoss: 0.2, wobble: 0.55, speedScaled: true, solid: false },
-};
-
 function catmullRom(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, t: number): Vec2 {
   const t2 = t * t;
   const t3 = t2 * t;
@@ -60,10 +44,10 @@ export function buildTrack(def: TrackDef): Track {
     const p1 = def.control[i]!;
     const p2 = def.control[(i + 1) % n]!;
     const p3 = def.control[(i + 2) % n]!;
-    const steps = Math.max(8, Math.ceil(Math.hypot(p2.x - p1.x, p2.y - p1.y) * 2));
+    const steps = Math.max(TRACK_RULES.splineMinSteps, Math.ceil(Math.hypot(p2.x - p1.x, p2.y - p1.y) * TRACK_RULES.splineStepsPerMetre));
     for (let s = 0; s < steps; s++) dense.push(catmullRom(p0, p1, p2, p3, s / steps));
   }
-  // Resample at ~1 m spacing.
+  // Resample at ~pointSpacing metres.
   let total = 0;
   const cum: number[] = [0];
   for (let i = 0; i < dense.length; i++) {
@@ -72,7 +56,7 @@ export function buildTrack(def: TrackDef): Track {
     total += Math.hypot(b.x - a.x, b.y - a.y);
     cum.push(total);
   }
-  const count = Math.round(total);
+  const count = Math.round(total / TRACK_RULES.pointSpacing);
   const points: Vec2[] = [];
   let j = 0;
   for (let k = 0; k < count; k++) {
@@ -108,7 +92,7 @@ export function buildTrack(def: TrackDef): Track {
     const cx = at.x + nx * o.offset;
     const cy = at.y + ny * o.offset;
     if (o.kind === "bump") {
-      const hw = def.halfWidth;
+      const hw = def.halfWidth * TRACK_RULES.bumpHalfLengthInHalfWidths;
       track.obstacles.push({ kind: o.kind, a: { x: at.x - nx * hw, y: at.y - ny * hw }, b: { x: at.x + nx * hw, y: at.y + ny * hw }, ...tpl });
     } else {
       track.obstacles.push({ kind: o.kind, a: { x: cx, y: cy }, b: { x: cx, y: cy }, ...tpl });
@@ -160,9 +144,9 @@ export interface TrackQuery {
  */
 export function queryTrack(track: Track, x: number, y: number, hint?: number): TrackQuery {
   const n = track.points.length;
-  const span = 24;
+  const span = TRACK_RULES.querySearchWindow;
   let found = hint === undefined ? undefined : searchRange(track, x, y, hint - span, hint + span);
-  if (found === undefined || found.dist > track.halfWidth * 3) found = searchRange(track, x, y, 0, n - 1);
+  if (found === undefined || found.dist > track.halfWidth * TRACK_RULES.queryFallbackHalfWidths) found = searchRange(track, x, y, 0, n - 1);
   const bi = ((found.index % n) + n) % n;
   const a = track.points[bi]!;
   const b = track.points[(bi + 1) % n]!;
