@@ -11,3 +11,14 @@ Settled decisions for Burnedin, newest round last. The full spec is [design/mast
 5. **Art:** pixel art is the prototype style only; final style decided after playtests. The Art session starts now, in parallel, on one character and one tyre from the user's reference pixel art, following the doc's animation list.
 6. **Team:** the user (product owner, playtester, reference-art source) plus Claude sessions. No other committers for now.
 7. **Docs in repo:** design doc lives at `docs/design/master-design-v1.md`; terms in `GLOSSARY.md`.
+
+## Round 2 — 10 Dec 2026
+
+8. **Push vs Boost:** Push = stick taps that keep the Tyre rolling (manual or auto). Boost = a nitro-style speed burst (as in Asphalt / Beach Buggy / Mario Kart) that raises the risk of Wobble and Lost Tyre. Where Boost comes from is still open (round 3).
+9. **Lost Tyre:** start with the Tyre falling / getting away while the kid stays up. A variant where the kid falls too may be playtested later.
+10. **Character / Racer / Player** as defined in `GLOSSARY.md`.
+11. **Landscape** on phones for the spike; revisit after playtest.
+12. **Developer tuning panel** (sliders for doc §5.4 tunables) in the spike. Player-facing stats and upgrades are a separate decision (round 3).
+13. **Testing:** dev server reachable on the local network (open on phone over the same Wi-Fi) **and** auto-deploy of `main` to Cloudflare Pages.
+14. **Parallel sessions** each work in their own git worktree/branch; the planner reviews against the doc and merges to `main`.
+15. **Art pipeline:** the user draws concept sketches (possibly one side only, rough animation) into `assets/source/reference/` (PNG or `.aseprite`). The Art session refines them: cleans lines, draws missing views (front/back/side/3-4), and polishes animation. Character ~48 px tall, Tyre ~24 px across.

@@ -8,6 +8,52 @@ A browser-first arcade racer where Nigerian kids run beside an upright tyre and 
 The game. Replaces the working title "Rolling Tyre".
 _Avoid_: Rolling Tyre, the tyre game
 
+## People
+
+**Player**:
+The human at the screen.
+_Avoid_: user (in gameplay contexts)
+
+**Character**:
+A playable kid's identity, such as Tunde or Zara: look, animations and personality.
+_Avoid_: hero, avatar, skin
+
+**Racer**:
+One **Character** with their **Tyre** and **Stick** taking part in a run or race, controlled by a **Player** or by AI.
+_Avoid_: car, kart, vehicle
+
+## Equipment
+
+**Tyre**:
+The upright tyre a **Racer** guides; it rolls on its own and can get away from the kid.
+_Avoid_: wheel
+
+**Stick**:
+What the kid uses to tap and steer the **Tyre**.
+_Avoid_: rod, pole
+
+## Handling
+
+**Push**:
+A stick tap that keeps the **Tyre** rolling forward. Manual (timed by the **Player**) or automatic, depending on the control setting.
+_Avoid_: boost, tap
+
+**Boost**:
+A deliberate burst of extra speed, like nitro, that raises the risk of a **Wobble** and of a **Lost Tyre**.
+_Avoid_: nitro, push, turbo
+
+**Wobble**:
+The **Tyre** going unstable after a hard turn, a side hit or a **Boost**; it can be corrected, or it ends in a **Lost Tyre**.
+_Avoid_: shake, slip
+
+**Lost Tyre**:
+The **Tyre** falls over or gets away from the kid; the kid stays on their feet.
+_Avoid_: fall, crash, wipeout
+
+**Recovering**:
+The kid running to fetch a **Lost Tyre** and getting it rolling again.
+_Avoid_: respawn, reset
+
 ## Modes
 
 **Street Run**:
@@ -15,7 +61,7 @@ Endless solo mode: the course scrolls on, speed escalates, and the score is dist
 _Avoid_: endless mode, runner
 
 **Circuit Race**:
-A race of a fixed number of **Laps** around a closed course against AI opponents, ranked by validated progress. Offline.
+A race of a fixed number of **Laps** around a closed course against AI **Racers**, ranked by validated progress. Offline.
 _Avoid_: race mode, grand prix
 
 **Race Your Guys**:
