@@ -25,4 +25,7 @@ Settled decisions for Burnedin, newest round last. The full spec is [design/mast
 
 ## Round 3 — 10 Dec 2026
 
+16. **Boost source:** a Boost meter that fills through skilled driving (clean corners, near misses, a Wobble corrected without a Lost Tyre), Asphalt-nitro style, in every mode. It replaces the doc's "push stamina": there is one meter, not two. Boost pickups (doc's "Pure Water Boost") arrive later as a Circuit Race item. The spike has the meter only.
+18. **Session start order:** Core starts now on the greybox spike; Art starts when the first sketch (main kid mid-push with Stick and Tyre, side view) lands in `assets/source/reference/`.
+
 17. **Stats and progression (post-1 January):** default plan: Tyres carry trade-off stats (not strictly better upgrades) unlocked with coins; Characters have no stats; skins for Tyre, Stick and outfit are cosmetic only; no levelling upgrades for now (if added later, solo modes only). **Alternative to playtest:** the reverse, where Characters carry the stats and Tyres are cosmetic. The simulation must therefore treat a stat profile as data that can be attached to either a Tyre or a Character. Nothing here is in the 1 January slice (one Character, one Tyre).

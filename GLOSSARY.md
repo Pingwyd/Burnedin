@@ -42,6 +42,10 @@ _Avoid_: boost, tap
 A deliberate burst of extra speed, like nitro, that raises the risk of a **Wobble** and of a **Lost Tyre**.
 _Avoid_: nitro, push, turbo
 
+**Boost meter**:
+The gauge that fills through skilled driving and is spent on **Boost**.
+_Avoid_: stamina, nitro bar, energy
+
 **Wobble**:
 The **Tyre** going unstable after a hard turn, a side hit or a **Boost**; it can be corrected, or it ends in a **Lost Tyre**.
 _Avoid_: shake, slip
