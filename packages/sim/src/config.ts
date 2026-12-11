@@ -62,6 +62,8 @@ export interface StatProfile {
   collisionTime: number;
   /** Impact speed (m/s) that ends in a Lost Tyre instead of a Collision. */
   lostTyreImpact: number;
+  /** Speed fraction lost per second while the kid scrapes a wall or stone (a drag, never a hit). */
+  kidScrapeDrag: number;
 
   // Boost + Boost meter
   /** Top speed multiplier while boosting. */
@@ -117,6 +119,7 @@ export const DEFAULT_PROFILE: StatProfile = {
   collisionPenalty: 1,
   collisionTime: 0.5,
   lostTyreImpact: 11,
+  kidScrapeDrag: 0.3,
 
   boostSpeedMult: 1.4,
   boostAccel: 8,
@@ -172,6 +175,7 @@ export const TUNABLES: Record<keyof StatProfile, TunableMeta> = {
   collisionPenalty: { label: "Collision penalty", group: "Collision", min: 0, max: 2, step: 0.05, unit: "× speed loss" },
   collisionTime: { label: "Collision recovery", group: "Collision", min: 0.1, max: 1.5, step: 0.05, unit: "s" },
   lostTyreImpact: { label: "Lost Tyre impact speed", group: "Collision", min: 4, max: 25, step: 0.25, unit: "m/s" },
+  kidScrapeDrag: { label: "Kid scrape drag", group: "Collision", min: 0, max: 1.5, step: 0.05, unit: "/s" },
 
   boostSpeedMult: { label: "Boost top speed", group: "Boost", min: 1, max: 2, step: 0.01, unit: "× top" },
   boostAccel: { label: "Boost acceleration", group: "Boost", min: 1, max: 30, step: 0.5, unit: "m/s²" },
@@ -195,9 +199,13 @@ export const SIM_CONSTANTS = {
   /** Longest frame (s) advance() accepts; longer frames are clamped. */
   maxFrameSeconds: 0.25,
   tyreRadius: 0.38,
-  /** The kid runs beside the Tyre: this far behind it and this far to its left. */
-  kidBack: 0.5,
-  kidSide: 0.95,
+  /** The kid runs beside the Tyre: this far behind it and this far to its left (about 0.7 m, a short guiding Stick). */
+  kidBack: 0.55,
+  kidSide: 0.45,
+  /** Where the kid stands, directly behind the Tyre, when the side spot would be inside a wall. */
+  kidBehindBack: 0.9,
+  /** The kid's collision radius (m) against walls and solid obstacles. */
+  kidRadius: 0.3,
   /** Visual tilt (rad) at Wobble 1. */
   maxTilt: 0.62,
 } as const;
@@ -236,8 +244,10 @@ export const SIM_RULES = {
   wallHitMinImpact: 2,
   /** Fraction of speed lost scraping a wall. */
   wallScrub: 0.15,
-  /** Fraction of the approach angle kept after a wall hit (lower = straighter slide). */
-  wallSlideKeep: 0.35,
+  /** While sliding along a wall the heading turns toward the wall tangent at most this fast (rad/s). */
+  wallSlideTurnRate: 2.5,
+  /** Speed fraction lost per second while sliding along a wall (after the first-contact scrub). */
+  wallSlideScrub: 0.4,
   /** Wall Collision: speed loss fraction, and Wobble gained per m/s of impact (capped at wallWobbleMax). */
   wallSpeedLoss: 0.35,
   wallWobblePerImpact: 0.07,
@@ -303,6 +313,20 @@ export const SIM_RULES = {
   offRoadSpeedKeep: 0.6,
   /** The running kid stops this far (m) inside pickupDistance so it never overshoots the Tyre. */
   pickupOvershoot: 0.01,
+} as const;
+
+/** Circuit Race rules: Laps, how far progress may jump and still count, and the finish coast. */
+export const RACE_RULES = {
+  /** Laps to complete before the race is Finished (Circuit Race default, design doc 4.2). */
+  lapCount: 2,
+  /**
+   * Largest forward move along the track (m) in one step that can pass a Checkpoint or the
+   * line. A bigger jump is a shortcut or a teleport and passes nothing. Well above the
+   * distance covered in one step at top speed with Boost.
+   */
+  maxProgressStep: 3,
+  /** Finished: the Tyre slows at this rate (m/s²) until it stops. */
+  finishedDrag: 4,
 } as const;
 
 /** Per-kind obstacle numbers. Added to every Obstacle of that kind when a Track is built. */

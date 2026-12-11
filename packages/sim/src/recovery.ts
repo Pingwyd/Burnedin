@@ -1,7 +1,7 @@
 import { SIM_CONSTANTS, SIM_RULES } from "./config";
 import { clamp, easeOutQuad, wrapAngle } from "./math";
 import { keepTyreOnRoad } from "./collision";
-import { kidSpot } from "./kid";
+import { keepKidInWorld, kidSpot } from "./kid";
 import { setRacer } from "./racerState";
 import { queryTrack } from "./track";
 import type { SimContext } from "./context";
@@ -27,6 +27,7 @@ export function updateLostTyre(ctx: SimContext): void {
   k.speed = Math.max(0, k.speed - R.kidBrake * dt);
   k.x += Math.cos(k.heading) * k.speed * dt;
   k.y += Math.sin(k.heading) * k.speed * dt;
+  keepKidInWorld(ctx);
 
   if (s.stateTime >= R.lostPause && (t.speed < R.settledSpeed || s.stateTime >= R.lostMaxTime)) {
     t.speed = 0;
@@ -63,6 +64,7 @@ export function updateRecovering(ctx: SimContext): void {
       const step = Math.min(dist - R.pickupDistance + R.pickupOvershoot, k.speed * dt);
       k.x += (dx / dist) * step;
       k.y += (dy / dist) * step;
+      keepKidInWorld(ctx);
     }
     return;
   }
@@ -89,6 +91,7 @@ function restart(ctx: SimContext, tangent: { x: number; y: number }): void {
   const spot = kidSpot(t.x, t.y, t.heading);
   k.x = spot.x;
   k.y = spot.y;
+  keepKidInWorld(ctx);
   s.pendingSpeed = 0;
   s.pushTimer = 0;
   s.steer = 0;

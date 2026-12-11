@@ -29,7 +29,8 @@ const SEGMENTS: Segment[] = [
   { steps: 100, input: { autoPush: true, boost: true } },
   { steps: 100, input: { autoPush: true, steer: 0.5 } },
   { steps: 90, input: { autoPush: true, steer: -0.4 } },
-  { steps: 120, input: { autoPush: true, steer: 1 } }, // uncorrected: Wobble toward Lost Tyre
+  // Uncorrected: Wobble toward Lost Tyre. Seeded by hand (the wall hit that used to start it now only eases the heading).
+  { steps: 120, input: { autoPush: true, steer: 1 }, setup: (sim) => (sim.state.tyre.wobble = 0.9) },
   { steps: 400, input: { autoPush: true } }, // Lost Tyre -> Recovering -> Rolling
   { steps: 300, input: { autoPush: true, steer: -0.3 } },
   { steps: 200, input: { autoPush: false, steer: 1 }, tapPushEvery: 20 },

@@ -8,6 +8,8 @@ import type { SimEvent, SimState } from "./types";
  */
 export interface SimContext {
   readonly track: Track;
+  /** Laps to complete before the race is Finished. */
+  readonly lapCount: number;
   profile: StatProfile;
   state: SimState;
   events: SimEvent[];
