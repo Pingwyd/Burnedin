@@ -127,5 +127,7 @@ export type SimEvent =
   /** The kid starts scraping a wall or a stone: a small continuous drag, no hit. */
   | { type: "kidScrape"; source: "wall" | "stone" }
   | { type: "checkpointPassed"; index: number; lap: number }
+  /** The Racer crossed a later Checkpoint (or the line) forwards while `index` was still owed. Once per crossing. */
+  | { type: "checkpointMissed"; index: number; lap: number }
   | { type: "lapCompleted"; lap: number; lapTime: number }
   | { type: "raceFinished"; time: number };

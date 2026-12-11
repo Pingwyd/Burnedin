@@ -195,3 +195,60 @@ describe("Laps", () => {
     expect(SIM_CONSTANTS.dt).toBeGreaterThan(0);
   });
 });
+
+describe("missed Checkpoint event", () => {
+  const missed = (events: SimEvent[]) => events.filter((e) => e.type === "checkpointMissed");
+
+  it("fires once, with the owed index, when a later Checkpoint is crossed forwards", () => {
+    const sim = makeSim();
+    const events: SimEvent[] = [];
+    const [, second] = sim.track.checkpoints;
+    placeAndStep(sim, second! - 1, events);
+    placeAndStep(sim, second! + 1, events); // crosses Checkpoint 1 while Checkpoint 0 is owed
+    expect(missed(events)).toEqual([{ type: "checkpointMissed", index: 0, lap: 0 }]);
+    placeAndStep(sim, second! + 1.2, events);
+    expect(missed(events)).toHaveLength(1);
+  });
+
+  it("fires for the line when Checkpoints are still owed", () => {
+    const sim = makeSim();
+    const events: SimEvent[] = [];
+    const [first] = sim.track.checkpoints;
+    walk(sim, sim.track.startArc, first! + 1, events); // Checkpoint 0 passed, Checkpoint 1 owed
+    placeAndStep(sim, sim.track.startArc - 1 + sim.track.length, events);
+    placeAndStep(sim, sim.track.startArc + 1 + sim.track.length, events);
+    expect(missed(events)).toEqual([{ type: "checkpointMissed", index: 1, lap: 0 }]);
+  });
+
+  it("does not fire on a legal pass, a full Lap or the line", () => {
+    const sim = makeSim();
+    const events: SimEvent[] = [];
+    drive(sim, sim.track.startArc, sim.track.length + 4, events);
+    expect(missed(events)).toHaveLength(0);
+    expect(sim.state.race.lap).toBe(1);
+  });
+
+  it("does not fire when reversing over Checkpoints or the line", () => {
+    const sim = makeSim();
+    const events: SimEvent[] = [];
+    const start = sim.track.startArc;
+    walk(sim, start, start - 2, events);
+    walk(sim, start - 2 + sim.track.length, start + 2, events); // round the wrong way
+    const [, second] = sim.track.checkpoints;
+    walk(sim, second! + 3, second! - 3, events);
+    expect(missed(events)).toHaveLength(0);
+  });
+
+  it("does not fire when re-crossing a gate already passed", () => {
+    const sim = makeSim();
+    const events: SimEvent[] = [];
+    const start = sim.track.startArc;
+    const [first] = sim.track.checkpoints;
+    walk(sim, start + 3, start - 3, events);
+    walk(sim, start - 3, start + 3, events); // the line again, nothing owed yet
+    walk(sim, start + 3, first! + 3, events); // Checkpoint 0 passed
+    walk(sim, first! + 3, first! - 3, events);
+    walk(sim, first! - 3, first! + 3, events); // Checkpoint 0 re-crossed
+    expect(missed(events)).toHaveLength(0);
+  });
+});
