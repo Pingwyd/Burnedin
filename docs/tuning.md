@@ -172,7 +172,9 @@ Colours are hex numbers; any value is safe. Keep the Racer and the track readabl
 | `apps/web/src/style.css` `:root` | `--touch-min` (48), `--steer-pad-height` (96), `--steer-pad-width`, `--push-size` (104), `--push-auto-size` (84), `--boost-size` (80), `--fix-size` (72), `--hud-width` (270) | Touch target and HUD sizes. Keep every tappable target at 48 px or more | 48 px and up |
 | same | other `:root` colour variables | HUD colours (state is never colour only: it also has text) | any |
 | `apps/web/src/input.ts` | key bindings in `keyDown` and `read` | Keyboard controls | any free keys |
-| `apps/web/src/settings.ts` | `KEY`, signature | Saved Push mode, handling and camera values in the browser. Saved sliders reset automatically when the set of tunables changes | n/a |
+| `apps/web/src/config/frameRate.ts` | `FRAME_RATE_OPTIONS` (value, label, fps), `DEFAULT_FRAME_RATE` | Player frame-rate cap choices in the toolbar (Max / 60 / 30). `fps: 0` means draw every display refresh. Add an entry to offer another cap | fps 0, or 20 to 120; default `"max"` |
+| same | `FRAME_PACING.earlyToleranceMs`, `stallIntervals` | Pacing: how early a rAF callback may arrive and still draw (jitter); after a gap of this many cap intervals the schedule restarts | 0.5 to 3 ms; 2 to 10 |
+| `apps/web/src/settings.ts` | `KEY`, signature | Saved Push mode, frame-rate cap, handling and camera values in the browser. Saved sliders reset automatically when the set of tunables changes | n/a |
 
 ## 8. Build and dev
 
