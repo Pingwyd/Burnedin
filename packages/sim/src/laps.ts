@@ -43,9 +43,31 @@ export function updateLaps(ctx: SimContext): void {
   const ds = wrapDelta(arc - r.lastArc, track.length);
   if (ds > 0 && ds <= RACE_RULES.maxProgressStep && crossedForward(r.lastArc, ds, gateArc(ctx, r.nextCheckpoint), track.length)) {
     passGate(ctx);
+  } else if (ds > 0 && ds <= RACE_RULES.maxProgressStep) {
+    reportMissed(ctx, ds);
   }
   r.lastArc = arc;
   if (r.finishTime === null) r.progress = raceProgress(ctx);
+}
+
+/**
+ * A forward step that crossed a gate beyond the owed one skipped it: emit
+ * `checkpointMissed` with the owed index. Gates already passed this Lap, and the
+ * line while nothing is owed (next is Checkpoint 0), are plain re-crossings.
+ */
+function reportMissed(ctx: SimContext, ds: number): void {
+  const { state: s, track } = ctx;
+  const r = s.race;
+  const gates = track.checkpoints.length;
+  // The line is gate `gates`; it only skips something when a Checkpoint beyond 0 is owed.
+  const first = r.nextCheckpoint + 1;
+  for (let g = first; g <= gates; g++) {
+    if (g === gates && r.nextCheckpoint === 0) continue;
+    if (crossedForward(r.lastArc, ds, gateArc(ctx, g), track.length)) {
+      ctx.events.push({ type: "checkpointMissed", index: r.nextCheckpoint, lap: r.lap });
+      return;
+    }
+  }
 }
 
 function passGate(ctx: SimContext): void {

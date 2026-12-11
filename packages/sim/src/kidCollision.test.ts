@@ -9,7 +9,7 @@ const kidLateral = (sim: Sim): number => queryTrack(sim.track, sim.state.kid.x, 
 function onTrack(s: number, lateral: number, speed: number, withObstacles = false): Sim {
   const track = createGreyboxTrack();
   if (!withObstacles) track.obstacles.length = 0;
-  const sim = new Sim({ track, profile: mergeProfile({}) });
+  const sim = new Sim({ countdown: 0, track, profile: mergeProfile({}) });
   const at = sampleTrack(track, s);
   const t = sim.state.tyre;
   t.x = at.x + at.tangent.y * lateral;
@@ -69,7 +69,7 @@ describe("kid collision", () => {
     const stoneIndex = base.obstacles.findIndex((o) => o.kind === "stone");
     const stone = base.obstacles[stoneIndex]!;
     // Drive the Tyre so the kid's path runs over the stone: put the Tyre a kid-side to the right of it.
-    const sim = new Sim({ track: createGreyboxTrack(), profile: mergeProfile({}) });
+    const sim = new Sim({ countdown: 0, track: createGreyboxTrack(), profile: mergeProfile({}) });
     const q = queryTrack(sim.track, stone.a.x, stone.a.y);
     const at = sampleTrack(sim.track, q.s - 8);
     const lateral = q.lateral - SIM_CONSTANTS.kidSide;
@@ -171,5 +171,34 @@ describe("kid collision", () => {
       return JSON.stringify(sim.state);
     };
     expect(run()).toBe(run());
+  });
+});
+
+describe("kid keeps up at speed", () => {
+  const target = Math.hypot(SIM_CONSTANTS.kidBack, SIM_CONSTANTS.kidSide);
+  const gap = (sim: Sim): number => Math.hypot(sim.state.kid.x - sim.state.tyre.x, sim.state.kid.y - sim.state.tyre.y);
+
+  it("stays within the tolerance of its spot at top speed", () => {
+    const sim = onTrack(20, 0, 9);
+    for (let n = 0; n < 40; n++) {
+      sim.state.tyre.speed = 9;
+      sim.step(input());
+    }
+    expect(Math.abs(gap(sim) - target)).toBeLessThanOrEqual(SIM_RULES.kidFollowTolerance);
+  });
+
+  it("stays within the tolerance of its spot in Boost", () => {
+    const sim = onTrack(20, 0, 12);
+    for (let n = 0; n < 40; n++) {
+      sim.state.tyre.speed = 12;
+      sim.step(input());
+    }
+    expect(Math.abs(gap(sim) - target)).toBeLessThanOrEqual(SIM_RULES.kidFollowTolerance);
+  });
+
+  it("settles beside a stopped Tyre as before", () => {
+    const sim = onTrack(20, 0, 0);
+    for (let n = 0; n < 120; n++) sim.step(input());
+    expect(gap(sim)).toBeCloseTo(target, 2);
   });
 });

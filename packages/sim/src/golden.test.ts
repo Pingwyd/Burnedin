@@ -66,6 +66,8 @@ describe("golden replay", () => {
   it("exercises the scenarios it is meant to lock", () => {
     for (const wanted of [
       "Ready>Rolling",
+      "countdownTick",
+      "raceStarted",
       "push",
       "boostStart",
       "correct",

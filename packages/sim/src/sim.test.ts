@@ -11,7 +11,7 @@ function input(over: Partial<SimInput> = {}): SimInput {
 }
 
 function makeSim(profile: Partial<StatProfile> = {}): Sim {
-  return new Sim({ track: fresh(), profile: mergeProfile(profile) });
+  return new Sim({ countdown: 0, track: fresh(), profile: mergeProfile(profile) });
 }
 
 /** A Sim already Rolling at a given speed, with the obstacles removed from the way. */
@@ -33,7 +33,7 @@ function run(sim: Sim, ticks: number, i: SimInput): void {
 /** Track with obstacles stripped, used for tests that must not hit anything. */
 function bareTrackSim(profile: Partial<StatProfile> = {}, halfWidth?: number): Sim {
   const bare = { ...fresh(), obstacles: [], halfWidth: halfWidth ?? fresh().halfWidth };
-  return new Sim({ track: bare, profile: mergeProfile(profile) });
+  return new Sim({ countdown: 0, track: bare, profile: mergeProfile(profile) });
 }
 
 describe("profile schema", () => {
@@ -177,7 +177,7 @@ describe("Boost meter", () => {
   it("fills for a near miss, and not for hitting the obstacle", () => {
     // The road starts straight along +x. Put one pothole 14 m ahead, beside or in the Tyre's path.
     const driveBy = (sideOffset: number) => {
-      const sim = new Sim({ track: { ...fresh(), obstacles: [] } });
+      const sim = new Sim({ countdown: 0, track: { ...fresh(), obstacles: [] } });
       // A straight stretch: start at (12, 0) heading +x.
       sim.state.tyre.x = 12;
       sim.state.tyre.y = 0;
@@ -274,12 +274,10 @@ describe("Boost meter", () => {
 });
 
 describe("state machine", () => {
-  it("starts Ready and stays put until there is input", () => {
+  it("with no countdown, Go comes on the first step and the Racer is Rolling", () => {
     const sim = makeSim();
-    run(sim, 30, input());
     expect(sim.state.racer).toBe("Ready");
-    expect(sim.state.tyre.speed).toBe(0);
-    sim.step(input({ push: true }));
+    sim.step(input());
     expect(sim.state.racer).toBe("Rolling");
   });
 
@@ -413,8 +411,8 @@ describe("determinism", () => {
   }
 
   it("same input sequence gives identical state and events", () => {
-    const a = new Sim({ track: createGreyboxTrack() });
-    const b = new Sim({ track: createGreyboxTrack() });
+    const a = new Sim({ countdown: 0, track: createGreyboxTrack() });
+    const b = new Sim({ countdown: 0, track: createGreyboxTrack() });
     const ea: unknown[] = [];
     const eb: unknown[] = [];
     for (let t = 0; t < 3000; t++) {
@@ -429,8 +427,8 @@ describe("determinism", () => {
   });
 
   it("advance() with different frame splits reaches the same state for the same steps", () => {
-    const a = new Sim({ track: createGreyboxTrack() });
-    const b = new Sim({ track: createGreyboxTrack() });
+    const a = new Sim({ countdown: 0, track: createGreyboxTrack() });
+    const b = new Sim({ countdown: 0, track: createGreyboxTrack() });
     const inp = input({ push: false, autoPush: true, steer: 0.3 });
     // 120 steps either way: 60 frames of 2 ticks vs 120 frames of 1 tick.
     for (let i = 0; i < 60; i++) a.advance(dt * 2 + 1e-9, inp);
@@ -440,7 +438,7 @@ describe("determinism", () => {
   });
 
   it("reset restores the initial state", () => {
-    const sim = new Sim({ track: createGreyboxTrack() });
+    const sim = new Sim({ countdown: 0, track: createGreyboxTrack() });
     const initial = JSON.stringify(sim.state);
     run(sim, 300, input({ push: true, steer: 0.5 }));
     expect(JSON.stringify(sim.state)).not.toBe(initial);

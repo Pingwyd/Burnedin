@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createGreyboxTrack, NEUTRAL_INPUT, Sim, type SimEvent } from "./index";
 
 function simWithEvents(): Sim {
-  const sim = new Sim({ track: createGreyboxTrack() });
+  const sim = new Sim({ countdown: 0, track: createGreyboxTrack() });
   for (let n = 0; n < 40; n++) sim.step({ ...NEUTRAL_INPUT, push: n === 5 });
   return sim;
 }

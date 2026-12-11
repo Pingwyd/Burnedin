@@ -1,4 +1,4 @@
-import { DEFAULT_PROFILE, RACE_RULES, SIM_CONSTANTS, SIM_RULES, type StatProfile } from "./config";
+import { DEFAULT_PROFILE, RACE_RULES, SIM_CONSTANTS, type StatProfile } from "./config";
 import { clamp } from "./math";
 import { sampleTrack, type Track } from "./track";
 import type { ObstacleStatus, SimEvent, SimInput, SimState } from "./types";
@@ -16,13 +16,14 @@ import { moveTyre, slewSteer, turnRate } from "./steering";
 import { updateWobble } from "./wobble";
 
 const { dt } = SIM_CONSTANTS;
-const R = SIM_RULES;
 
 export interface SimOptions {
   track: Track;
   profile?: StatProfile;
   /** Laps before the race is Finished. Defaults to RACE_RULES.lapCount. */
   lapCount?: number;
+  /** Seconds of 3-2-1 before Go. Defaults to RACE_RULES.countdownSeconds; 0 starts at once. */
+  countdown?: number;
 }
 
 /** Pose at the previous tick, for render interpolation. */
@@ -51,7 +52,8 @@ export class Sim {
 
   constructor(opts: SimOptions) {
     this.track = opts.track;
-    this.ctx = { track: opts.track, lapCount: opts.lapCount ?? RACE_RULES.lapCount, profile: opts.profile ?? { ...DEFAULT_PROFILE }, state: initialState(opts.track), events: [] };
+    this.ctx = { track: opts.track, lapCount: opts.lapCount ?? RACE_RULES.lapCount, countdownSeconds: opts.countdown ?? RACE_RULES.countdownSeconds, profile: opts.profile ?? { ...DEFAULT_PROFILE }, state: undefined as unknown as SimState, events: [] };
+    this.ctx.state = initialState(opts.track, this.ctx.countdownSeconds);
     this.prev = this.capturePrev();
   }
 
@@ -71,7 +73,7 @@ export class Sim {
   }
 
   reset(): void {
-    this.ctx.state = initialState(this.track);
+    this.ctx.state = initialState(this.track, this.ctx.countdownSeconds);
     this.prev = this.capturePrev();
     this.accumulator = 0;
     this.alpha = 0;
@@ -133,20 +135,19 @@ export class Sim {
     };
     this.prev = this.capturePrev();
     s.tick++;
-    s.time += dt;
-    s.stateTime += dt;
-
+    // Keeping the held flags current means a button held through the countdown is not a press at Go.
     const pushPressed = input.push && !s.prevPushHeld;
     const correctPressed = input.correct && !s.prevCorrectHeld;
     s.prevPushHeld = input.push;
     s.prevCorrectHeld = input.correct;
 
-    if (s.racer === "Ready") {
-      if (pushPressed || input.boost || Math.abs(input.steer) > R.readySteerStart) {
-        setRacer(ctx, "Rolling");
-        s.race.lapStartTime = s.time;
-      } else return;
+    if (s.phase === "Countdown") {
+      this.stepCountdown();
+      return;
     }
+    s.time += dt;
+    s.stateTime += dt;
+    if (s.racer === "Ready") this.startRace(); // only with no countdown: Go on the first step
 
     if (s.racer === "Finished") updateFinished(ctx);
     else if (s.racer === "LostTyre") updateLostTyre(ctx);
@@ -155,6 +156,27 @@ export class Sim {
 
     updateProgress(ctx);
     updateLaps(ctx);
+  }
+
+  /** One countdown step: tick events on whole seconds, then Go. Time stays 0 so the timers start at Go. */
+  private stepCountdown(): void {
+    const ctx = this.ctx;
+    const s = ctx.state;
+    const goTick = countdownSteps(ctx.countdownSeconds);
+    const stepsLeftBefore = goTick - (s.tick - 1);
+    if (stepsLeftBefore % stepsPerSecond() === 0) ctx.events.push({ type: "countdownTick", count: stepsLeftBefore / stepsPerSecond() });
+    s.countdownRemaining = Math.max(0, (goTick - s.tick) * dt);
+    if (s.tick >= goTick) this.startRace();
+  }
+
+  /** Go: every Racer leaves Ready from the same baseline and the timers start. */
+  private startRace(): void {
+    const ctx = this.ctx;
+    ctx.state.phase = "Racing";
+    ctx.state.countdownRemaining = 0;
+    ctx.state.race.lapStartTime = ctx.state.time;
+    ctx.events.push({ type: "raceStarted" });
+    setRacer(ctx, "Rolling");
   }
 
   /** Rolling, Wobble, Boost or Collision: the Tyre is attached and the player is driving. */
@@ -179,11 +201,16 @@ export class Sim {
   }
 }
 
-function initialState(track: Track): SimState {
+const stepsPerSecond = (): number => Math.round(1 / dt);
+const countdownSteps = (seconds: number): number => Math.round(seconds * stepsPerSecond());
+
+function initialState(track: Track, countdownSeconds: number): SimState {
   const start = sampleTrack(track, track.startArc);
   const heading = Math.atan2(start.tangent.y, start.tangent.x);
   return {
     tick: 0,
+    phase: countdownSteps(countdownSeconds) > 0 ? "Countdown" : "Racing",
+    countdownRemaining: countdownSteps(countdownSeconds) * dt,
     time: 0,
     racer: "Ready",
     stateTime: 0,

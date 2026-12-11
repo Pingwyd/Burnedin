@@ -10,6 +10,8 @@ export interface SimContext {
   readonly track: Track;
   /** Laps to complete before the race is Finished. */
   readonly lapCount: number;
+  /** Seconds of countdown before Go (0 = none). */
+  readonly countdownSeconds: number;
   profile: StatProfile;
   state: SimState;
   events: SimEvent[];
