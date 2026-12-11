@@ -36,3 +36,9 @@ Settled decisions for Burnedin, newest round last. The full spec is [design/mast
 20. **Same repo; replace only the drawing layer.** `packages/sim` is kept and split into smaller modules now. The Phaser renderer and UI in `apps/web` are rebuilt for Three.js, not refactored.
 21. **Tracks are made from a street kit.** Per Track the user provides (a) a rough top-down layout sketch (road shape, shortcuts, hazards, start line) and (b) mood references (own sketches or photos of Nigerian streets). The Art/Content lane builds a reusable low-poly kit of Nigerian street pieces (road sections, gutters, kiosks, walls, gates, trees, fictional signboards) and assembles each Track from it. First Track: "The Compound Run" (doc §6.1).
 22. **Workflow:** one fresh session per task; each lane's memory lives in `docs/workstreams/<lane>.md` (see `CLAUDE.md`). No magic numbers anywhere in code.
+
+## Round 5 — 11 Dec 2026 (after first Android playtest: Samsung A16, solid 60 fps)
+
+23. **Camera:** current chase camera defaults are approved for now; tune later.
+24. **Push mode (resolves doc D02):** auto Push is the default. Manual Push stays available as an option in settings.
+25. **Frame rate:** rendering is never locked; players choose a frame-rate cap in settings: Max (match the display, default), 60 or 30 (battery saver). The simulation stays a fixed 60 Hz step with interpolated drawing, for determinism and fair online racing later.
