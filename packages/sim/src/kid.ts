@@ -32,7 +32,7 @@ export function keepKidInWorld(ctx: SimContext): boolean {
 }
 
 /**
- * While the Tyre is attached, the kid eases toward the spot beside it, or
+ * While the Tyre is attached, the kid moves with it and eases toward the spot beside it, or
  * directly behind it when a wall is in the way, and scrapes (a small drag on
  * the Tyre's speed, never a hit) if it still touches a wall or a stone.
  */
@@ -40,6 +40,9 @@ export function followWithKid(ctx: SimContext): void {
   const { tyre: t, kid: k } = ctx.state;
   const side = kidSpot(t.x, t.y, t.heading);
   const { x: tx, y: ty } = spotBlockedByWall(ctx, side.x, side.y) ? kidBehindSpot(t.x, t.y, t.heading) : side;
+  // Carry the Tyre's velocity first, so the kid keeps pace at any speed; the ease only corrects the offset.
+  k.x += Math.cos(t.heading) * t.speed * dt;
+  k.y += Math.sin(t.heading) * t.speed * dt;
   const f = Math.min(1, SIM_RULES.kidFollow * dt);
   k.x += (tx - k.x) * f;
   k.y += (ty - k.y) * f;

@@ -270,6 +270,8 @@ export const SIM_RULES = {
   readySteerStart: 0.1,
   /** How quickly the kid catches up with the Tyre (1/s). */
   kidFollow: 14,
+  /** How far (m) the kid may be from its spot at steady speed; the kid carries the Tyre's speed so it keeps up. Used by tests. */
+  kidFollowTolerance: 0.15,
   /** Start position as arc length (m) along the track. */
   startArc: 14,
   /**

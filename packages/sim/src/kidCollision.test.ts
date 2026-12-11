@@ -173,3 +173,32 @@ describe("kid collision", () => {
     expect(run()).toBe(run());
   });
 });
+
+describe("kid keeps up at speed", () => {
+  const target = Math.hypot(SIM_CONSTANTS.kidBack, SIM_CONSTANTS.kidSide);
+  const gap = (sim: Sim): number => Math.hypot(sim.state.kid.x - sim.state.tyre.x, sim.state.kid.y - sim.state.tyre.y);
+
+  it("stays within the tolerance of its spot at top speed", () => {
+    const sim = onTrack(20, 0, 9);
+    for (let n = 0; n < 40; n++) {
+      sim.state.tyre.speed = 9;
+      sim.step(input());
+    }
+    expect(Math.abs(gap(sim) - target)).toBeLessThanOrEqual(SIM_RULES.kidFollowTolerance);
+  });
+
+  it("stays within the tolerance of its spot in Boost", () => {
+    const sim = onTrack(20, 0, 12);
+    for (let n = 0; n < 40; n++) {
+      sim.state.tyre.speed = 12;
+      sim.step(input());
+    }
+    expect(Math.abs(gap(sim) - target)).toBeLessThanOrEqual(SIM_RULES.kidFollowTolerance);
+  });
+
+  it("settles beside a stopped Tyre as before", () => {
+    const sim = onTrack(20, 0, 0);
+    for (let n = 0; n < 120; n++) sim.step(input());
+    expect(gap(sim)).toBeCloseTo(target, 2);
+  });
+});
