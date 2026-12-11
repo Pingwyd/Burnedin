@@ -72,8 +72,8 @@ File: `packages/sim/src/config.ts`, object `SIM_RULES`. Not on the tuning panel;
 | `lostMaxTime` | 2.5 s | 1 to 5 | Longest time before Recovering starts |
 | `pickupDistance` | 0.9 m | 0.5 to 1.5 | Distance at which the kid grabs the Tyre |
 | `pickupTime` | 0.5 s | 0.2 to 1.2 | Time to stand the Tyre up and set it going |
-| `readySteerStart` | 0.1 | 0.05 to 0.5 | Steer amount that starts a run from Ready |
-| `kidFollow` | 14 /s | 6 to 30 | How tightly the kid tracks the Tyre |
+| `kidFollow` | 14 /s | 6 to 30 | How tightly the kid corrects toward its spot (the kid also carries the Tyre's velocity, so it keeps up at any speed) |
+| `kidFollowTolerance` | 0.15 m | 0.05 to 0.4 | Allowed kid-to-spot error at steady speed; only the kid-follow tests read it |
 | `startArc` | 14 m | 5 to track length | Start position along the track |
 | `pushQuality`, `pushWindows` | see file | qualities 0.2 to 1.4; windows are fractions of the Push interval, in rising order | How much each Push timing earns (spam, early, good, perfect, late) |
 | `wobbleDecayBase` | 0.4 | 0.1 to 1 | Calm Wobble decay is `wobbleDecay x (this + stability)`; higher = calms faster |
@@ -132,6 +132,7 @@ File: `packages/sim/src/track.ts`.
 
 | Setting | Default | Safe range | What it changes |
 | --- | --- | --- | --- |
+| `countdownSeconds` | 3 s | 0 to 5 | 3-2-1 before Go (whole seconds read best). Racers are held still and no timer runs until Go; 0 starts on the first step. Also `new Sim({ countdown })` per race |
 | `lapCount` | 2 | 1 to 5 | Laps before the race is Finished. Also `new Sim({ lapCount })` per race |
 | `maxProgressStep` | 3 m | 1 to 10 | Biggest forward move in one step that can still pass a Checkpoint or the line; bigger is a shortcut/teleport and passes nothing. Keep well above top speed x dt (about 0.4 m) |
 | `finishedDrag` | 4 m/s² | 1 to 10 | How fast a Finished Racer coasts to a stop |

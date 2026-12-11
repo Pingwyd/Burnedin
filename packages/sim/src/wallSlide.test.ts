@@ -7,7 +7,7 @@ const input = (over: Partial<SimInput> = {}): SimInput => ({ ...NEUTRAL_INPUT, a
 /** A Rolling Tyre at the left road edge, heading `angle` rad into the wall; no obstacles. */
 function atLeftWall(angle: number, speed: number): Sim {
   const track = { ...createGreyboxTrack(), obstacles: [] };
-  const sim = new Sim({ track, profile: mergeProfile({}) });
+  const sim = new Sim({ countdown: 0, track, profile: mergeProfile({}) });
   const at = sampleTrack(track, 20);
   const limit = track.halfWidth - SIM_CONSTANTS.tyreRadius;
   const t = sim.state.tyre;

@@ -266,8 +266,6 @@ export const SIM_RULES = {
   /** Recovering: distance (m) at which the kid grabs the Tyre, and seconds to stand it up. */
   pickupDistance: 0.9,
   pickupTime: 0.5,
-  /** Steer magnitude that starts the run from Ready. */
-  readySteerStart: 0.1,
   /** How quickly the kid catches up with the Tyre (1/s). */
   kidFollow: 14,
   /** How far (m) the kid may be from its spot at steady speed; the kid carries the Tyre's speed so it keeps up. Used by tests. */
@@ -327,6 +325,8 @@ export const RACE_RULES = {
    * distance covered in one step at top speed with Boost.
    */
   maxProgressStep: 3,
+  /** Seconds of 3-2-1 before Go. Racers cannot move and no timer runs until Go. Whole seconds read best; 0 starts at once. */
+  countdownSeconds: 3,
   /** Finished: the Tyre slows at this rate (m/s²) until it stops. */
   finishedDrag: 4,
 } as const;

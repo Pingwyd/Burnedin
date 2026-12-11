@@ -6,7 +6,7 @@ const STRIDE = 0.25; // metres per step: well under maxProgressStep
 function makeSim(lapCount?: number): Sim {
   const track = createGreyboxTrack();
   track.obstacles.length = 0;
-  const sim = new Sim({ track, lapCount });
+  const sim = new Sim({ countdown: 0, track, lapCount });
   sim.state.racer = "Rolling";
   return sim;
 }

@@ -4,6 +4,9 @@ export type RacerState = "Ready" | "Rolling" | "Wobble" | "Boost" | "Collision" 
  * One tick of player (or AI) input. The full input sequence determines the run,
  * so settings that change handling mid-play (autoPush) travel with the input.
  */
+/** Race-wide phase: Racers are held still in Countdown; timers run in Racing. */
+export type RacePhase = "Countdown" | "Racing";
+
 export interface SimInput {
   /** -1 (left) .. 1 (right). */
   steer: number;
@@ -74,6 +77,10 @@ export interface RaceState {
 
 export interface SimState {
   tick: number;
+  /** Race-wide phase. In Countdown nothing moves and `time` stays 0. */
+  phase: RacePhase;
+  /** Seconds until Go; 0 once Racing. Draw "3, 2, 1" from `ceil` of this. */
+  countdownRemaining: number;
   time: number;
   racer: RacerState;
   /** Seconds in the current racer state. */
@@ -126,6 +133,10 @@ export type SimEvent =
   | { type: "recovered" }
   /** The kid starts scraping a wall or a stone: a small continuous drag, no hit. */
   | { type: "kidScrape"; source: "wall" | "stone" }
+  /** Countdown shows a new whole number (3, 2, 1). */
+  | { type: "countdownTick"; count: number }
+  /** Go: the race has started and the timers run from here. */
+  | { type: "raceStarted" }
   | { type: "checkpointPassed"; index: number; lap: number }
   /** The Racer crossed a later Checkpoint (or the line) forwards while `index` was still owed. Once per crossing. */
   | { type: "checkpointMissed"; index: number; lap: number }

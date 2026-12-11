@@ -9,7 +9,7 @@ const kidLateral = (sim: Sim): number => queryTrack(sim.track, sim.state.kid.x, 
 function onTrack(s: number, lateral: number, speed: number, withObstacles = false): Sim {
   const track = createGreyboxTrack();
   if (!withObstacles) track.obstacles.length = 0;
-  const sim = new Sim({ track, profile: mergeProfile({}) });
+  const sim = new Sim({ countdown: 0, track, profile: mergeProfile({}) });
   const at = sampleTrack(track, s);
   const t = sim.state.tyre;
   t.x = at.x + at.tangent.y * lateral;
@@ -69,7 +69,7 @@ describe("kid collision", () => {
     const stoneIndex = base.obstacles.findIndex((o) => o.kind === "stone");
     const stone = base.obstacles[stoneIndex]!;
     // Drive the Tyre so the kid's path runs over the stone: put the Tyre a kid-side to the right of it.
-    const sim = new Sim({ track: createGreyboxTrack(), profile: mergeProfile({}) });
+    const sim = new Sim({ countdown: 0, track: createGreyboxTrack(), profile: mergeProfile({}) });
     const q = queryTrack(sim.track, stone.a.x, stone.a.y);
     const at = sampleTrack(sim.track, q.s - 8);
     const lateral = q.lateral - SIM_CONSTANTS.kidSide;
