@@ -33,7 +33,7 @@ export class Hud {
   }
 
   update(state: SimState, autoPush: boolean): void {
-    const readyText = autoPush ? "Ready: steer or tap PUSH to go" : "Ready: tap PUSH (Space) to go";
+    const readyText = autoPush ? "Ready: steer or tap PUSH to go" : "Ready: tap PUSH (W) to go";
     const label = state.racer === "Ready" ? readyText : STATE_LABEL[state.racer];
     if (label !== this.lastLabel) {
       this.state.textContent = label;

@@ -12,8 +12,8 @@ export class HelpOverlay {
       <h2>Burnedin greybox</h2>
       <table>
         <tr><td><b>Steer</b></td><td>A / D or ← →<br>Touch: slide on the left pad</td></tr>
-        <tr><td><b>Push</b></td><td>Space (tap on the beat)<br>Touch: PUSH. Not needed in Auto</td></tr>
-        <tr><td><b>Boost</b></td><td>Hold W / ↑ / B<br>Touch: hold BOOST. Spends the meter</td></tr>
+        <tr><td><b>Push</b></td><td>W / ↑ (tap on the beat)<br>Touch: PUSH. Not needed in Auto</td></tr>
+        <tr><td><b>Boost</b></td><td>Hold Space<br>Touch: hold BOOST. Spends the meter</td></tr>
         <tr><td><b>Fix Wobble</b></td><td>Shift / ↓ / S<br>Touch: FIX, when it flashes</td></tr>
         <tr><td><b>Push mode</b></td><td>P (auto / manual)</td></tr>
         <tr><td><b>Restart</b></td><td>R</td></tr>

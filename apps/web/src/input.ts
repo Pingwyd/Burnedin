@@ -68,6 +68,9 @@ export class InputState {
     this.touchPush = false;
     this.touchBoost = false;
     this.touchCorrect = false;
+    this.pushLatch = false;
+    this.correctLatch = false;
+    this.steerLatch = 0;
   }
 
   /** Build this frame's input and consume latched presses. */
@@ -77,7 +80,8 @@ export class InputState {
     const steer = this.touchSteer !== 0 ? this.touchSteer : keySteer !== 0 ? keySteer : this.steerLatch;
     const input: SimInput = {
       steer,
-      push: isHeld(k, "push") || this.touchPush || this.pushLatch,
+      // Keyboard Push is manual-mode only; held or tapped W / Up in auto mode does nothing.
+      push: (!autoPush && (isHeld(k, "push") || this.pushLatch)) || this.touchPush,
       boost: isHeld(k, "boost") || this.touchBoost,
       correct: isHeld(k, "correct") || this.touchCorrect || this.correctLatch,
       autoPush,

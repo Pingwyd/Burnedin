@@ -6,8 +6,10 @@
 export const KEY_BINDINGS = {
   steerLeft: ["KeyA", "ArrowLeft"],
   steerRight: ["KeyD", "ArrowRight"],
-  push: ["Space"],
-  boost: ["KeyW", "ArrowUp", "KeyB"],
+  /** Manual Push (tap). Does nothing in auto Push mode. */
+  push: ["KeyW", "ArrowUp"],
+  /** Hold to Boost. Deliberately not on the keys players hold to "go faster". */
+  boost: ["Space"],
   correct: ["ShiftLeft", "ShiftRight", "ArrowDown", "KeyS"],
   /** One-shot commands. */
   pushMode: ["KeyP"],
