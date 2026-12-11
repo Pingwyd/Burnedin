@@ -1,5 +1,6 @@
 import type { SimEvent, SimState, StatProfile } from "@burnedin/sim";
 import type { WebGLRenderer } from "three";
+import type { FrameRateCap } from "../config/frameRate";
 import type { InputState } from "../input";
 import { saveSettings, type Settings } from "../settings";
 import { ActionButtons } from "./actionButtons";
@@ -38,6 +39,7 @@ export class UI {
     this.panel = new TuningPanel(settings, this.toasts);
     this.toolbar = new Toolbar({
       onPushMode: (auto) => this.setPushMode(auto),
+      onFrameRate: (cap) => this.setFrameRate(cap),
       onReset: opts.onReset,
       onTuning: () => this.panel.toggle(),
       onHelp: () => this.help.toggle(),
@@ -50,6 +52,13 @@ export class UI {
     opts.root.append(this.hud.root, this.hud.warning, this.toolbar.root, createSteerPad(input), this.buttons.root, this.toasts.root, this.panel.root, this.help.root, rotate);
     if (this.fps) opts.root.append(this.fps.root);
     this.refreshPushMode();
+    this.toolbar.setFrameRate(settings.frameRate);
+  }
+
+  setFrameRate(cap: FrameRateCap): void {
+    this.opts.settings.frameRate = cap;
+    saveSettings(this.opts.settings);
+    this.toolbar.setFrameRate(cap);
   }
 
   setPushMode(auto: boolean): void {

@@ -48,7 +48,8 @@ The game is greybox: plain materials, a placeholder kid sprite. The camera is a 
 | Push (manual mode) | Space, tap on the beat | PUSH button |
 | Boost (hold, spends the Boost meter) | W / Up / B | BOOST button |
 | Fix a Wobble | Shift / Down / S | FIX button (flashes red during a Wobble) |
-| Push: Auto or Manual | P | Toolbar, top right |
+| Push: Auto (default) or Manual | P | Toolbar, top right |
+| Frame rate: Max (default), 60 or 30 | n/a | Toolbar, top right (30 saves battery) |
 | Restart | R | Toolbar |
 | Tuning panel | T | Gear button |
 
