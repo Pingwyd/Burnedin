@@ -28,6 +28,8 @@ export class ActionButtons {
   }
 
   update(state: SimState, profile: StatProfile): void {
+    // The sim ignores input until Go, so the controls look idle meanwhile.
+    this.root.classList.toggle("idle", state.phase === "Countdown");
     const wobbling = state.racer === "Wobble";
     this.fix.classList.toggle("alert", wobbling);
     this.fix.textContent = wobbling ? "FIX!" : "FIX";

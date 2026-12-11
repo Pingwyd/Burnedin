@@ -1,9 +1,10 @@
 import type { RacerState, SimState } from "@burnedin/sim";
+import { RACE_TEXT } from "../config/race";
 import { UI_CONFIG } from "../config/ui";
 import { el } from "./dom";
 
 const STATE_LABEL: Record<RacerState, string> = {
-  Ready: "Ready",
+  Ready: RACE_TEXT.getReady,
   Rolling: "Rolling",
   Wobble: "WOBBLE",
   Boost: "BOOST",
@@ -32,9 +33,8 @@ export class Hud {
     this.root.append(this.state, this.speed, meter, wobble, this.stats);
   }
 
-  update(state: SimState, autoPush: boolean): void {
-    const readyText = autoPush ? "Ready: steer or tap PUSH to go" : "Ready: tap PUSH (W) to go";
-    const label = state.racer === "Ready" ? readyText : STATE_LABEL[state.racer];
+  update(state: SimState): void {
+    const label = STATE_LABEL[state.racer];
     if (label !== this.lastLabel) {
       this.state.textContent = label;
       this.state.dataset.state = state.racer;

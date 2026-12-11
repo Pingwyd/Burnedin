@@ -5,8 +5,9 @@ import type { FrameRateCap } from "../config/frameRate";
 import type { InputState } from "../input";
 import { saveSettings, type Settings } from "../settings";
 import { ActionButtons } from "./actionButtons";
+import { CountdownOverlay } from "./countdownOverlay";
 import { el } from "./dom";
-import { showEventFeedback, showMissedGate } from "./feedback";
+import { showEventFeedback } from "./feedback";
 import { FinishScreen } from "./finishScreen";
 import { FpsMeter } from "./fpsMeter";
 import { HelpOverlay } from "./helpOverlay";
@@ -33,6 +34,7 @@ export class UI {
   private readonly hud = new Hud();
   private readonly raceHud: RaceHud;
   private readonly finish: FinishScreen;
+  private readonly countdown = new CountdownOverlay();
   private readonly buttons: ActionButtons;
   private readonly toolbar: Toolbar;
   private readonly toasts = new Toasts();
@@ -58,7 +60,7 @@ export class UI {
     const rotate = el("div", "rotate");
     rotate.append(el("div", "", "Turn your phone sideways"), el("div", "sub", "Burnedin plays in landscape"));
 
-    opts.root.append(this.hud.root, this.raceHud.root, this.hud.warning, this.toolbar.root, createSteerPad(input), this.buttons.root, this.toasts.root, this.panel.root, this.help.root, this.finish.root, rotate);
+    opts.root.append(this.hud.root, this.raceHud.root, this.hud.warning, this.toolbar.root, createSteerPad(input), this.buttons.root, this.toasts.root, this.countdown.root, this.panel.root, this.help.root, this.finish.root, rotate);
     if (this.fps) opts.root.append(this.fps.root);
     this.refreshPushMode();
     this.toolbar.setFrameRate(settings.frameRate);
@@ -87,16 +89,14 @@ export class UI {
   /** A new race starts: close the finish screen. */
   resetRace(): void {
     this.finish.hide();
-  }
-
-  warnMissedGate(): void {
-    showMissedGate(this.toasts);
+    this.countdown.reset();
   }
 
   /** `count` is how many entries of `events` are fresh; the rest of the reused buffer is stale. */
   update(state: SimState, profile: StatProfile, events: readonly SimEvent[], count: number, raceFinished: boolean, frameSeconds: number): void {
-    this.hud.update(state, this.opts.settings.autoPush);
+    this.hud.update(state);
     this.raceHud.update(state);
+    this.countdown.update(state.phase, state.countdownRemaining, events, count);
     this.buttons.update(state, profile);
     showEventFeedback(events, count, this.opts.lapCount, this.toasts);
     if (raceFinished) this.finish.show();

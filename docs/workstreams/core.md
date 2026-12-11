@@ -70,14 +70,8 @@ Playable greybox: one Racer (kid beside a separate upright Tyre, joined by a Sti
    - `render.ts`: every colour, road stride 2, kerb width, wall height, stripe length 4, ring sides 16, Tyre thickness 0.11 and hub 0.5, kid proportions and run animation, Stick end heights, line widths, shadow sizes, wobble-to-colour gain 1.6.
    - `ui.ts` / `style.css` / `input.ts`: steer pad dead zone and travel, toast timings and counts, HUD sizes, key bindings.
 
-## What Web needs to do (after this change)
-`apps/web` typecheck and tests still pass unchanged (checked); nothing breaks, but these are now wrong or redundant:
-1. **Delete `apps/web/src/race/missedGate.ts`** and use `checkpointMissed {index, lap}` instead (toast "Missed checkpoint N+1").
-2. **Countdown overlay:** while `state.phase === "Countdown"` draw `Math.ceil(state.countdownRemaining)` big in the middle (3, 2, 1), play a tick on `countdownTick`, and "Go!" for about a second on `raceStarted`. Don't rely on colour alone. Disable the Push/Boost buttons' feedback during Countdown (the sim ignores them).
-3. **Lap clock:** `state.time - state.race.lapStartTime` is now correct from Go (no more wait in Ready). Total time = `state.time`.
-4. **Ready text:** `hud.ts` shows "Ready: steer or tap PUSH to go" for `racer === "Ready"`; Ready now only appears during the countdown, so show the countdown instead. Remove the "press to go" hint.
-5. The sim ignores input in Countdown, but `input.ts` should still clear latches normally.
-6. Rematch: `sim.reset()` re-runs the countdown.
+## What Web still needs to do
+Done in Web: countdown overlay, missed-checkpoint toast from the sim event, Ready text, lap clock, rematch, `playerRacer(sim)` accessor. Left: play a tick sound on `countdownTick` and a Go sound on `raceStarted` (Audio lane).
 
 ## Suggested next Core task: AI Racers on the same sim
 Goal (doc 4.2): 3 to 4 Racers, the rest AI. The sim has one Racer; `SimState` mixes Racer data with race data.

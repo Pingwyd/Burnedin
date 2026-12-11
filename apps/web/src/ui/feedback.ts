@@ -6,11 +6,6 @@ import type { Toasts } from "./toasts";
 const COLLISION_TEXT = { wall: "Wall!", pothole: "Pothole!", stone: "Stone!", bump: "Speed bump!" } as const;
 const METER_TEXT = { cleanCorner: "Clean corner! +Boost", nearMiss: "Near miss! +Boost", wobbleSaved: "Wobble saved! +Boost" } as const;
 
-/** The Racer drove over a gate out of order. */
-export function showMissedGate(toasts: Toasts): void {
-  toasts.show(RACE_TEXT.missedGate, "bad", "missedGate", RACE_UI.missedGateThrottleMs);
-}
-
 /** Turns sim events into feedback messages. */
 export function showEventFeedback(events: readonly SimEvent[], count: number, lapCount: number, toasts: Toasts): void {
   for (let i = 0; i < count; i++) {
@@ -39,6 +34,9 @@ export function showEventFeedback(events: readonly SimEvent[], count: number, la
         break;
       case "checkpointPassed":
         toasts.show(RACE_TEXT.checkpoint, "info");
+        break;
+      case "checkpointMissed":
+        toasts.show(RACE_TEXT.missedGate, "bad", "missedGate", RACE_UI.missedGateThrottleMs);
         break;
       case "lapCompleted":
         // The last Lap ends in the finish screen instead.
