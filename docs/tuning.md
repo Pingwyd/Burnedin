@@ -110,6 +110,8 @@ File: `packages/sim/src/track.ts`.
 | --- | --- | --- |
 | `GREYBOX_TRACK_DEF.halfWidth` | Road half-width (default 4.5 m) | 3.5 to 7 |
 | `GREYBOX_TRACK_DEF.control` | Closed loop of control points (metres). Keep bends no tighter than about 5 m radius or the inside edge folds | any closed loop |
+| `GREYBOX_TRACK_DEF.checkpoints` | Checkpoints as fractions of the Lap from the start line (default 0.25, 0.5, 0.75). Strictly rising, between 0 and 1; `buildTrack` throws otherwise. Empty = no Lap rules on that Track. Put one in every long section so a shortcut must skip one | 3 to 8 gates, each at least a few road widths apart |
+| `GREYBOX_TRACK_DEF.startArc` | Optional. Arc length (m) of the start/finish line, where the Racer starts. Defaults to `SIM_RULES.startArc` | 0 to track length |
 | `GREYBOX_TRACK_DEF.obstacles` | Obstacle list: `kind` (pothole, stone, bump), `at` (0 to 1 along the loop), `offset` (m from centre, + is left) | offset within halfWidth minus 1 |
 | `OBSTACLE_TEMPLATES` (in `config.ts`) | Per kind: `radius`, `speedLoss`, `wobble`, `speedScaled`, `solid` (pothole 0.75, 0.4, 0.28; stone 0.5, 0.55, 0.45, solid; bump 0.3, 0.2, 0.55, speed-scaled) | speedLoss 0 to 0.9, wobble 0 to 0.8 |
 
@@ -122,6 +124,14 @@ File: `packages/sim/src/track.ts`.
 | `querySearchWindow` | 24 points | 8 to 60 | How far around the last position the nearest-road search looks (speed vs. safety at high speed) |
 | `queryFallbackHalfWidths` | 3 | 2 to 6 | Distance (road half-widths) beyond which the search covers the whole loop |
 | `bumpHalfLengthInHalfWidths` | 1 | 0.5 to 1 | Speed bump length across the road |
+
+### Circuit Race (`RACE_RULES` in `config.ts`)
+
+| Setting | Default | Safe range | What it changes |
+| --- | --- | --- | --- |
+| `lapCount` | 2 | 1 to 5 | Laps before the race is Finished. Also `new Sim({ lapCount })` per race |
+| `maxProgressStep` | 3 m | 1 to 10 | Biggest forward move in one step that can still pass a Checkpoint or the line; bigger is a shortcut/teleport and passes nothing. Keep well above top speed x dt (about 0.4 m) |
+| `finishedDrag` | 4 m/s² | 1 to 10 | How fast a Finished Racer coasts to a stop |
 
 ## 5. Chase camera (live-tunable)
 

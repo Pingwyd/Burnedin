@@ -1,4 +1,4 @@
-import { OBSTACLE_TEMPLATES, TRACK_RULES, type ObstacleKind, type ObstacleTemplate } from "./config";
+import { OBSTACLE_TEMPLATES, SIM_RULES, TRACK_RULES, type ObstacleKind, type ObstacleTemplate } from "./config";
 import type { Vec2 } from "./math";
 
 /** An obstacle is a capsule: a segment a-b grown by `radius` (a circle when a == b). */
@@ -10,6 +10,10 @@ export interface Obstacle extends ObstacleTemplate {
 
 export interface Track {
   halfWidth: number;
+  /** Arc length (m) of the start/finish line; the Racer starts on it. */
+  startArc: number;
+  /** Arc length (m) of each Checkpoint, in the order a Lap must pass them. Empty means no Lap rules. */
+  checkpoints: number[];
   /** Closed centreline, sampled roughly 1 m apart. */
   points: Vec2[];
   /** Unit tangent at each point. */
@@ -22,6 +26,10 @@ export interface Track {
 
 export interface TrackDef {
   halfWidth: number;
+  /** Arc length (m) of the start/finish line. Defaults to SIM_RULES.startArc. */
+  startArc?: number;
+  /** Checkpoints as fractions (0..1, strictly rising) of the Lap measured from the start line. */
+  checkpoints?: number[];
   /** Control points of a closed Catmull-Rom spline. */
   control: Vec2[];
   /** Placed by arc-length fraction (0..1) and lateral offset (m, + is left of travel direction). */
@@ -82,7 +90,14 @@ export function buildTrack(def: TrackDef): Track {
     arc.push(acc);
     acc += Math.hypot(b.x - a.x, b.y - a.y);
   }
-  const track: Track = { halfWidth: def.halfWidth, points, tangents, arc, length: acc, obstacles: [] };
+  const startArc = def.startArc ?? SIM_RULES.startArc;
+  const track: Track = { halfWidth: def.halfWidth, startArc, checkpoints: [], points, tangents, arc, length: acc, obstacles: [] };
+  let lastFraction = 0;
+  for (const f of def.checkpoints ?? []) {
+    if (!(f > lastFraction && f < 1)) throw new Error(`Checkpoints must rise strictly between 0 and 1 (got ${f} after ${lastFraction})`);
+    lastFraction = f;
+    track.checkpoints.push((startArc + f * acc) % acc);
+  }
   for (const o of def.obstacles) {
     const tpl = OBSTACLE_TEMPLATES[o.kind];
     const at = sampleTrack(track, o.at * track.length);
@@ -193,6 +208,7 @@ function searchRange(track: Track, px: number, py: number, from: number, to: num
 /** The spike's test area: a loop with a long straight, an S-bend, a hairpin-ish turn and obstacles. */
 export const GREYBOX_TRACK_DEF: TrackDef = {
   halfWidth: 4.5,
+  checkpoints: [0.25, 0.5, 0.75],
   control: [
     { x: 0, y: 0 },
     { x: 26, y: 0 },

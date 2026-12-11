@@ -57,6 +57,7 @@
   "push",
   "push",
   "push",
+  "checkpointPassed",
   "push",
   "push",
   "push",
@@ -163,6 +164,14 @@
    "collisions": 4,
    "lostTyres": 1,
    "pushes": 68
+  },
+  "race": {
+   "lap": 0,
+   "nextCheckpoint": 1,
+   "lastArc": 173.07480292417807,
+   "lapStartTime": 0.18333333333333332,
+   "progress": 0.44289721997684944,
+   "finishTime": null
   }
  }
 }

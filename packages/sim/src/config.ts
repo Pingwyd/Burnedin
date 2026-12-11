@@ -307,6 +307,20 @@ export const SIM_RULES = {
   pickupOvershoot: 0.01,
 } as const;
 
+/** Circuit Race rules: Laps, how far progress may jump and still count, and the finish coast. */
+export const RACE_RULES = {
+  /** Laps to complete before the race is Finished (Circuit Race default, design doc 4.2). */
+  lapCount: 2,
+  /**
+   * Largest forward move along the track (m) in one step that can pass a Checkpoint or the
+   * line. A bigger jump is a shortcut or a teleport and passes nothing. Well above the
+   * distance covered in one step at top speed with Boost.
+   */
+  maxProgressStep: 3,
+  /** Finished: the Tyre slows at this rate (m/s²) until it stops. */
+  finishedDrag: 4,
+} as const;
+
 /** Per-kind obstacle numbers. Added to every Obstacle of that kind when a Track is built. */
 export type ObstacleKind = "pothole" | "stone" | "bump";
 

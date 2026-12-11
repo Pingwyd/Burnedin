@@ -1,4 +1,4 @@
-export type RacerState = "Ready" | "Rolling" | "Wobble" | "Boost" | "Collision" | "LostTyre" | "Recovering";
+export type RacerState = "Ready" | "Rolling" | "Wobble" | "Boost" | "Collision" | "LostTyre" | "Recovering" | "Finished";
 
 /**
  * One tick of player (or AI) input. The full input sequence determines the run,
@@ -56,6 +56,22 @@ export interface RunStats {
   pushes: number;
 }
 
+/** Circuit Race progress: Checkpoints, Laps and ranking progress. */
+export interface RaceState {
+  /** Laps completed. */
+  lap: number;
+  /** Index of the next Checkpoint to pass; equal to the Checkpoint count means the start/finish line is next. */
+  nextCheckpoint: number;
+  /** Track arc length at the previous step, to detect gates crossed this step. */
+  lastArc: number;
+  /** `SimState.time` when the current Lap began. */
+  lapStartTime: number;
+  /** Validated race progress: completed Laps plus the fraction of the current Lap, never past the next unpassed gate. Rank on this. */
+  progress: number;
+  /** `SimState.time` at the finish, or null while racing. */
+  finishTime: number | null;
+}
+
 export interface SimState {
   tick: number;
   time: number;
@@ -93,6 +109,7 @@ export interface SimState {
   /** Centreline segment last nearest to the Tyre; a search hint, not gameplay state. */
   trackIndex: number;
   stats: RunStats;
+  race: RaceState;
 }
 
 export type SimEvent =
@@ -104,4 +121,7 @@ export type SimEvent =
   | { type: "meterGain"; reason: "cleanCorner" | "nearMiss" | "wobbleSaved"; amount: number }
   | { type: "collision"; source: "wall" | "pothole" | "stone" | "bump"; major: boolean }
   | { type: "lostTyre" }
-  | { type: "recovered" };
+  | { type: "recovered" }
+  | { type: "checkpointPassed"; index: number; lap: number }
+  | { type: "lapCompleted"; lap: number; lapTime: number }
+  | { type: "raceFinished"; time: number };
