@@ -2,6 +2,7 @@ import type { Track } from "@burnedin/sim";
 import { Group, Mesh, MeshLambertMaterial, PlaneGeometry } from "three";
 import { SCENE_CONFIG } from "../config/scene";
 import { MeshBuilder } from "./meshBuilder";
+import { addGates } from "./gateGeometry";
 import { addObstacles } from "./obstacleGeometry";
 import { addRoad } from "./roadGeometry";
 
@@ -13,6 +14,7 @@ export function createTrackWorld(track: Track): Group {
   const builder = new MeshBuilder();
   addRoad(builder, track);
   addObstacles(builder, track.obstacles);
+  addGates(builder, track);
   const mesh = new Mesh(builder.build(), new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   // The whole loop is always near the camera for a lap; culling would cost more than it saves.
   mesh.frustumCulled = false;

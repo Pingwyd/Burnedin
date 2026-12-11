@@ -10,6 +10,7 @@ const STATE_LABEL: Record<RacerState, string> = {
   Collision: "Collision",
   LostTyre: "Lost Tyre",
   Recovering: "Recovering",
+  Finished: "Finished",
 };
 
 /** Top-left read-out: state, speed, Boost meter, Wobble level, run stats. Redraws only what changed. */

@@ -1,4 +1,4 @@
-import { createGreyboxTrack, Sim } from "@burnedin/sim";
+import { createGreyboxTrack, RACE_RULES, Sim, type SimEvent } from "@burnedin/sim";
 import type { PerspectiveCamera, Scene } from "three";
 import { createChaseCamera, snapChaseCamera, stepChaseCamera, type ChaseCameraOutput, type ChaseTarget } from "./camera/chaseCamera";
 import type { CameraTuning } from "./camera/cameraTuning";
@@ -6,6 +6,8 @@ import { GameRenderer } from "./engine/gameRenderer";
 import { createCamera, createScene } from "./engine/createScene";
 import { InputState } from "./input";
 import { createPlaceholderSprite } from "./racer/characterSprite";
+import { MissedGateDetector } from "./race/missedGate";
+import { RaceRecord } from "./race/raceRecord";
 import { createPose, interpolatePose } from "./racer/pose";
 import { RacerView } from "./racer/racerView";
 import { loadSettings } from "./settings";
@@ -15,7 +17,12 @@ import { createTrackWorld } from "./world/trackWorld";
 /** Glue: input -> sim.advance -> interpolated pose -> chase camera -> draw -> HUD. Holds no rules. */
 export class Game {
   readonly settings = loadSettings();
-  readonly sim = new Sim({ track: createGreyboxTrack(), profile: this.settings.profile });
+  readonly lapCount = RACE_RULES.lapCount;
+  readonly sim = new Sim({ track: createGreyboxTrack(), profile: this.settings.profile, lapCount: this.lapCount });
+  private readonly record = new RaceRecord();
+  private readonly missedGate = new MissedGateDetector(this.sim.track, RACE_RULES.maxProgressStep);
+  /** Reused every frame: the sim copies this frame's events in; `eventCount` says how many are fresh. */
+  private readonly events: SimEvent[] = [];
   readonly input = new InputState();
   readonly scene: Scene = createScene();
   readonly camera: PerspectiveCamera = createCamera(this.settings.camera.fov);
@@ -41,6 +48,8 @@ export class Game {
       input: this.input,
       renderer: this.gameRenderer.renderer,
       showFps: import.meta.env.DEV,
+      lapCount: this.lapCount,
+      record: this.record,
       onReset: () => this.reset(),
     });
     this.input.onCommand = (cmd) => {
@@ -53,6 +62,9 @@ export class Game {
 
   reset(): void {
     this.sim.reset();
+    this.record.reset();
+    this.missedGate.reset();
+    this.ui.resetRace();
     interpolatePose(this.sim, this.pose);
     this.fillTarget();
     snapChaseCamera(this.chase, this.target);
@@ -61,8 +73,12 @@ export class Game {
   /** One frame. In the browser the loop calls it; tests and screenshots can call it by hand. */
   frame(frameSeconds: number): void {
     const { sim, pose, chaseOut } = this;
+    // The gate the Racer owed at the start of this frame: a gate passed during it is not a missed one.
+    const expectedGate = sim.state.race.nextCheckpoint;
     sim.advance(frameSeconds, this.input.read(this.settings.autoPush));
-    const events = sim.drainEvents();
+    const eventCount = sim.drainEventsInto(this.events);
+    const raceFinished = this.record.apply(this.events, eventCount);
+    if (this.missedGate.update(sim.state.progress.s, expectedGate) && sim.state.racer !== "Finished") this.ui.warnMissedGate();
 
     interpolatePose(sim, pose);
     this.fillTarget();
@@ -77,7 +93,7 @@ export class Game {
 
     this.racer.update(pose, sim.state, frameSeconds, chaseOut.x, chaseOut.z);
     this.gameRenderer.render(this.scene);
-    this.ui.update(sim.state, sim.profile, events, frameSeconds);
+    this.ui.update(sim.state, sim.profile, this.events, eventCount, raceFinished, frameSeconds);
   }
 
   private fillTarget(): void {

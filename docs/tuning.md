@@ -188,6 +188,13 @@ Colours are hex numbers; any value is safe. Keep the Racer and the track readabl
 | `apps/web/src/input.ts` | key bindings in `keyDown` and `read` | Keyboard controls | any free keys |
 | `apps/web/src/config/frameRate.ts` | `FRAME_RATE_OPTIONS` (value, label, fps), `DEFAULT_FRAME_RATE` | Player frame-rate cap choices in the toolbar (Max / 60 / 30). `fps: 0` means draw every display refresh. Add an entry to offer another cap | fps 0, or 20 to 120; default `"max"` |
 | same | `FRAME_PACING.earlyToleranceMs`, `stallIntervals` | Pacing: how early a rAF callback may arrive and still draw (jitter); after a gap of this many cap intervals the schedule restarts | 0.5 to 3 ms; 2 to 10 |
+| `apps/web/src/config/race.ts` `RACE_TEXT` | every Circuit Race string (Lap label, toasts "Checkpoint", "Lap 2!", "Final lap!", "Missed checkpoint: go back", finish screen, "Race again") | Wording. Keep it short: toasts sit over the track | short phrases |
+| same | `RACE_UI.finishScreenDelayMs` | Pause between crossing the line and the finish screen opening | 0 to 2000 ms |
+| same | `RACE_UI.missedGateThrottleMs` | Minimum gap between "Missed checkpoint" toasts | 2000 to 10000 ms |
+| same | `RACE_UI.secondsPerMinute`, `hundredthsPerSecond` | Time format (m:ss.cc) | do not change |
+| same | `GATE_LOOK` (`postInset`, `postWidth`, `checkpointHeight`, `beamHeight`, `beamThickness`, colours, `groundLineWidth`) | Checkpoint gates: an arch plus a yellow ground line across the road | height 2 to 4 m, width 0.2 to 0.6 m |
+| same | `GATE_LOOK` (`startHeight`, `startCells`, `startRows`, `startColorA/B`, `startPostColor`) | Start/finish line: taller arch with chequered beam and chequered road strip (different shape from Checkpoints, so not colour only) | `startCells` 6 to 20 (even); `startHeight` above `checkpointHeight` |
+| `apps/web/src/style.css` `:root` | `--racehud-height` (34), `--finish-button-height` (64), `--finish-button-width` (220) | Race strip height (toasts sit below it); "Race again" button size | button at least 48 px |
 | `apps/web/src/settings.ts` | `KEY`, signature | Saved Push mode, frame-rate cap, handling and camera values in the browser. Saved sliders reset automatically when the set of tunables changes | n/a |
 
 ## 8. Build and dev
