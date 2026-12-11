@@ -1,11 +1,13 @@
-import { DEFAULT_PROFILE, SIM_CONSTANTS, SIM_RULES, type StatProfile } from "./config";
+import { DEFAULT_PROFILE, RACE_RULES, SIM_CONSTANTS, SIM_RULES, type StatProfile } from "./config";
 import { clamp } from "./math";
 import { sampleTrack, type Track } from "./track";
 import type { ObstacleStatus, SimEvent, SimInput, SimState } from "./types";
 import type { SimContext } from "./context";
 import { updateBoost, updateCorners } from "./boostMeter";
 import { collideObstacles, collideWalls } from "./collision";
+import { updateFinished } from "./finish";
 import { followWithKid, kidSpot } from "./kid";
+import { updateLaps } from "./laps";
 import { updateProgress } from "./progress";
 import { updatePush, updateSpeed } from "./push";
 import { setRacer, transitionAttached } from "./racerState";
@@ -19,6 +21,8 @@ const R = SIM_RULES;
 export interface SimOptions {
   track: Track;
   profile?: StatProfile;
+  /** Laps before the race is Finished. Defaults to RACE_RULES.lapCount. */
+  lapCount?: number;
 }
 
 /** Pose at the previous tick, for render interpolation. */
@@ -47,7 +51,7 @@ export class Sim {
 
   constructor(opts: SimOptions) {
     this.track = opts.track;
-    this.ctx = { track: opts.track, profile: opts.profile ?? { ...DEFAULT_PROFILE }, state: initialState(opts.track), events: [] };
+    this.ctx = { track: opts.track, lapCount: opts.lapCount ?? RACE_RULES.lapCount, profile: opts.profile ?? { ...DEFAULT_PROFILE }, state: initialState(opts.track), events: [] };
     this.prev = this.capturePrev();
   }
 
@@ -78,6 +82,19 @@ export class Sim {
     const e = this.ctx.events;
     this.ctx.events = [];
     return e;
+  }
+
+  /**
+   * Like drainEvents, but copies the pending events into the caller's array
+   * (from index 0) and returns how many, so a render loop can reuse one array
+   * and allocate nothing. Entries past the returned count are stale: ignore them.
+   */
+  drainEventsInto(out: SimEvent[]): number {
+    const events = this.ctx.events;
+    const n = events.length;
+    for (let i = 0; i < n; i++) out[i] = events[i]!;
+    events.length = 0;
+    return n;
   }
 
   /**
@@ -125,15 +142,19 @@ export class Sim {
     s.prevCorrectHeld = input.correct;
 
     if (s.racer === "Ready") {
-      if (pushPressed || input.boost || Math.abs(input.steer) > R.readySteerStart) setRacer(ctx, "Rolling");
-      else return;
+      if (pushPressed || input.boost || Math.abs(input.steer) > R.readySteerStart) {
+        setRacer(ctx, "Rolling");
+        s.race.lapStartTime = s.time;
+      } else return;
     }
 
-    if (s.racer === "LostTyre") updateLostTyre(ctx);
+    if (s.racer === "Finished") updateFinished(ctx);
+    else if (s.racer === "LostTyre") updateLostTyre(ctx);
     else if (s.racer === "Recovering") updateRecovering(ctx);
     else this.stepAttached(input, pushPressed, correctPressed);
 
     updateProgress(ctx);
+    updateLaps(ctx);
   }
 
   /** Rolling, Wobble, Boost or Collision: the Tyre is attached and the player is driving. */
@@ -159,7 +180,7 @@ export class Sim {
 }
 
 function initialState(track: Track): SimState {
-  const start = sampleTrack(track, R.startArc);
+  const start = sampleTrack(track, track.startArc);
   const heading = Math.atan2(start.tangent.y, start.tangent.x);
   return {
     tick: 0,
@@ -180,9 +201,12 @@ function initialState(track: Track): SimState {
     cornerTime: 0,
     cornerDirty: false,
     grabbed: false,
+    wallSliding: false,
+    kidScraping: false,
     obstacleStatus: track.obstacles.map((): ObstacleStatus => 0),
-    progress: { s: R.startArc, lateral: 0 },
-    trackIndex: R.startArc,
+    progress: { s: track.startArc, lateral: 0 },
+    trackIndex: track.startArc,
     stats: { distance: 0, cleanCorners: 0, nearMisses: 0, wobblesSaved: 0, collisions: 0, lostTyres: 0, pushes: 0 },
+    race: { lap: 0, nextCheckpoint: 0, lastArc: track.startArc, lapStartTime: 0, progress: 0, finishTime: null },
   };
 }

@@ -34,7 +34,7 @@ Other commands:
 ## Layout
 
 - `packages/sim`: the game rules as pure TypeScript (no rendering engine, DOM, timers or network). Fixed 60 Hz step, deterministic for the same inputs. All handling numbers live in one typed `StatProfile` (`src/config.ts`), which can be attached to a Tyre or a Character.
-- `apps/web`: Three.js + Vite (ADR 0002). It reads input, feeds it to the sim, and draws the interpolated sim state with a chase camera. Input and HUD are plain DOM over the canvas. Module map: [docs/workstreams/web.md](docs/workstreams/web.md).
+- `apps/web`: Three.js + Vite (ADR 0002). It reads input, feeds it to the sim, and draws the interpolated sim state with a chase camera. Input and HUD are plain DOM over the canvas; the HUD shows the Circuit Race (Lap n/N, Lap clock, best Lap, Checkpoint toasts) and a finish screen with "Race again" (R also restarts), and Checkpoint gates are drawn in the world. Module map: [docs/workstreams/web.md](docs/workstreams/web.md).
 
 Where to tweak things: see [docs/tuning.md](docs/tuning.md).
 
@@ -45,8 +45,8 @@ The game is greybox: plain materials, a placeholder kid sprite. The camera is a 
 | Action | Keyboard | Touch (landscape) |
 | --- | --- | --- |
 | Steer | A / D or arrow keys | Slide a finger on the left pad (tap an end for full lock) |
-| Push (manual mode) | Space, tap on the beat | PUSH button |
-| Boost (hold, spends the Boost meter) | W / Up / B | BOOST button |
+| Push (manual mode) | W / Up, tap on the beat (Auto mode: not needed) | PUSH button |
+| Boost (hold, spends the Boost meter) | Space (hold) | BOOST button |
 | Fix a Wobble | Shift / Down / S | FIX button (flashes red during a Wobble) |
 | Push: Auto (default) or Manual | P | Toolbar, top right |
 | Frame rate: Max (default), 60 or 30 | n/a | Toolbar, top right (30 saves battery) |

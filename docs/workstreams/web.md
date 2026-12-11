@@ -1,9 +1,9 @@
 # Web lane handoff
 
-Last updated after the Three.js rebuild of `apps/web` (decisions #19, #20; ADR 0002). Read `CLAUDE.md`, `docs/decisions.md` and `docs/tuning.md` first. This lane owns `apps/web`; it never edits `packages/sim`.
+Last updated after the Circuit Race HUD (Laps, finish screen, gates). Earlier: Three.js rebuild of `apps/web` (decisions #19, #20; ADR 0002). Read `CLAUDE.md`, `docs/decisions.md` and `docs/tuning.md` first. This lane owns `apps/web`; it never edits `packages/sim`.
 
 ## Current state
-Greybox on Three.js: chase camera, static low-poly road, obstacle meshes, Tyre torus, camera-facing kid sprite (placeholder canvas silhouette), Stick, blob shadows, DOM HUD, touch controls, tuning panel (camera + handling sliders), dev FPS readout. `pnpm lint`, `typecheck`, `test`, `build` pass (8 camera tests in `apps/web`, 30 sim tests). About 8 draw calls and 8.7k triangles per frame.
+Greybox on Three.js with Circuit Race HUD: chase camera, static low-poly road, obstacle meshes, Tyre torus, camera-facing kid sprite (placeholder canvas silhouette), Stick, blob shadows, DOM HUD, touch controls, tuning panel (camera + handling sliders), dev FPS readout. `pnpm lint`, `typecheck`, `test`, `build` pass (27 tests in `apps/web`, 64 sim tests). About 8 draw calls and 8.7k triangles per frame.
 
 ## Module map (`apps/web/src`)
 - `main.ts`: boots `Game`, starts the frame loop (frame capped at 0.1 s; cap read live from `settings.frameRate`), dev hook `window.burnedin.game`.
@@ -22,11 +22,22 @@ Pure and frame-rate independent (closed-form critically damped springs). Positio
 ## Gotchas
 - **Coordinates:** sim (x, y) becomes three (x, z); heading 0 = +x; "left of travel" is (ty, -tx) in sim space and screen-left in the view. Tyre yaw is `-heading`. `Tyre.tilt` from the sim already includes the Lost Tyre fall angle.
 - **Interpolation:** always draw `sim.prev` blended by `sim.alpha` (`interpolatePose`), never `sim.state` directly. The camera follows that pose. The road is a static mesh and never depends on `trackIndex`.
-- **No per-frame allocation** in the draw path (reused `Pose`, vectors, camera output). Known exception: `sim.drainEvents()` returns a new array each frame; fix needs a sim API change (reusable buffer).
+- **No per-frame allocation** in the draw path (reused `Pose`, vectors, camera output). Events go through `sim.drainEventsInto(this.events)`: one reused array in `Game`; only the first `eventCount` entries are fresh, so every consumer takes `(events, count)`.
 - **Hidden browser pane throttles rAF.** Step frames by hand: `window.burnedin.game.frame(1/60)`, with `game.input.touchSteer`, `game.input.pressPush()` etc. To stop the loop interfering, wrap `game.frame` to a no-op and call the original yourself.
 - Kid sprite faces the camera around the vertical axis only. `CharacterSprite.frameFor(animation, time, viewAngle)` is the seam for real sheets (frames as UV rectangles).
 - The wall sits at the road half-width; walls are in the same merged mesh as the road. Tight bends (under about 5 m radius) could fold the outer wall geometry.
 - Tuning slider values and the camera are saved together; changing the set of tunables resets saved values (signature in `settings.ts`).
+
+## Circuit Race (laps, finish, gates)
+- `Game` builds the sim with `lapCount: RACE_RULES.lapCount` (2). Per frame: `drainEventsInto` -> `RaceRecord.apply` (best Lap, total time; returns true on `raceFinished`) -> `MissedGateDetector.update` -> `ui.update(..., count, raceFinished, dt)`.
+- `race/raceRecord.ts`: `formatTime` (m:ss.cc), `currentLap`, `lapClock`, `RaceRecord`. `race/missedGate.ts`: the sim reports nothing for a skipped gate, so the web derives "Missed checkpoint" from the Tyre's arc crossing a gate other than the one owed at the start of the frame (read `nextCheckpoint` BEFORE `advance`, else a legitimate pass is flagged). Both tested.
+- `ui/raceHud.ts`: top-centre strip "LAP n/N", Lap clock (shows Total after the finish), Best. `ui/finishScreen.ts`: opens `finishScreenDelayMs` after `raceFinished`; "Race again" is 64 px tall and focused (Enter works); R also restarts (`Game.reset` -> `ui.resetRace` hides it). Toasts moved below the race strip. `ui/feedback.ts`: "Checkpoint", "Lap 2!" / "Final lap!"; the last Lap's toast is skipped (finish screen replaces it).
+- `world/gateGeometry.ts`: checkpoint arches + yellow ground line; start/finish is taller with a chequered beam and chequered road strip. Merged into the same single road mesh (no extra draw call).
+- Config: `config/race.ts` (strings, timings, `GATE_LOOK`); sizes in `style.css` `:root`.
+- Gotchas: the Lap clock counts from `state.time`, which runs in Ready, so Lap 1 includes the wait before the first Push (it is the sim's `lapTime` too). In a fast Lap 2 the toasts stack when frames are stepped by hand (real-time timers).
+
+## Keyboard bindings and the "Boost fires by itself" report
+Cause (reproduced in the browser): not a bug. Boost is hold-to-use on W / ArrowUp / B, and PC players hold W / ArrowUp as "go faster", so any held W/Up boosts whenever the meter has charge (the sim only boosts while `boost` is held; with no key held it never did; blur clears held keys; touchBoost is only set by the BOOST button's hold). All bindings now live in `config/keyBindings.ts` (`KEY_BINDINGS`); `input.ts` reads only that table. Test: no key is bound twice, and no non-Boost key ever reports Boost. Layout chosen by the user: Push = W / Up (tap, manual mode only; ignored in Auto), Boost = Space (hold), Correct = Shift / Down / S. Change by editing `KEY_BINDINGS` (also the help overlay text in `ui/helpOverlay.ts`, the HUD Ready text and the README controls table).
 
 ## Frame-rate setting
 Player setting (not the dev tuning panel): Max (default, every rAF), 60, 30. Options in `config/frameRate.ts`, saved in `settings.ts` (`frameRate`), toolbar group next to Push. Rendering is never locked; a cap only skips rAF callbacks. Auto Push is the default; old saves without `frameRate` get Max. The FPS readout shows the drawn rate, so it reads about 30 at the 30 cap.

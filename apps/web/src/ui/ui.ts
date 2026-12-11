@@ -1,14 +1,17 @@
 import type { SimEvent, SimState, StatProfile } from "@burnedin/sim";
 import type { WebGLRenderer } from "three";
+import type { RaceRecord } from "../race/raceRecord";
 import type { FrameRateCap } from "../config/frameRate";
 import type { InputState } from "../input";
 import { saveSettings, type Settings } from "../settings";
 import { ActionButtons } from "./actionButtons";
 import { el } from "./dom";
-import { showEventFeedback } from "./feedback";
+import { showEventFeedback, showMissedGate } from "./feedback";
+import { FinishScreen } from "./finishScreen";
 import { FpsMeter } from "./fpsMeter";
 import { HelpOverlay } from "./helpOverlay";
 import { Hud } from "./hud";
+import { RaceHud } from "./raceHud";
 import { createSteerPad } from "./steerPad";
 import { Toasts } from "./toasts";
 import { Toolbar } from "./toolbar";
@@ -20,12 +23,16 @@ export interface UIOptions {
   input: InputState;
   renderer: WebGLRenderer;
   showFps: boolean;
+  lapCount: number;
+  record: RaceRecord;
   onReset(): void;
 }
 
 /** The DOM layer over the canvas: HUD, touch controls, toolbar, panels. Composes the small modules. */
 export class UI {
   private readonly hud = new Hud();
+  private readonly raceHud: RaceHud;
+  private readonly finish: FinishScreen;
   private readonly buttons: ActionButtons;
   private readonly toolbar: Toolbar;
   private readonly toasts = new Toasts();
@@ -35,6 +42,8 @@ export class UI {
 
   constructor(private readonly opts: UIOptions) {
     const { settings, input } = opts;
+    this.raceHud = new RaceHud(opts.lapCount, opts.record);
+    this.finish = new FinishScreen(opts.record, opts.onReset);
     this.buttons = new ActionButtons(input);
     this.panel = new TuningPanel(settings, this.toasts);
     this.toolbar = new Toolbar({
@@ -49,7 +58,7 @@ export class UI {
     const rotate = el("div", "rotate");
     rotate.append(el("div", "", "Turn your phone sideways"), el("div", "sub", "Burnedin plays in landscape"));
 
-    opts.root.append(this.hud.root, this.hud.warning, this.toolbar.root, createSteerPad(input), this.buttons.root, this.toasts.root, this.panel.root, this.help.root, rotate);
+    opts.root.append(this.hud.root, this.raceHud.root, this.hud.warning, this.toolbar.root, createSteerPad(input), this.buttons.root, this.toasts.root, this.panel.root, this.help.root, this.finish.root, rotate);
     if (this.fps) opts.root.append(this.fps.root);
     this.refreshPushMode();
     this.toolbar.setFrameRate(settings.frameRate);
@@ -75,10 +84,22 @@ export class UI {
     this.panel.toggle();
   }
 
-  update(state: SimState, profile: StatProfile, events: readonly SimEvent[], frameSeconds: number): void {
+  /** A new race starts: close the finish screen. */
+  resetRace(): void {
+    this.finish.hide();
+  }
+
+  warnMissedGate(): void {
+    showMissedGate(this.toasts);
+  }
+
+  /** `count` is how many entries of `events` are fresh; the rest of the reused buffer is stale. */
+  update(state: SimState, profile: StatProfile, events: readonly SimEvent[], count: number, raceFinished: boolean, frameSeconds: number): void {
     this.hud.update(state, this.opts.settings.autoPush);
+    this.raceHud.update(state);
     this.buttons.update(state, profile);
-    showEventFeedback(events, this.toasts);
+    showEventFeedback(events, count, this.opts.lapCount, this.toasts);
+    if (raceFinished) this.finish.show();
     this.fps?.frame(frameSeconds);
   }
 

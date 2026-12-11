@@ -33,6 +33,7 @@ File: `packages/sim/src/config.ts`, object `DEFAULT_PROFILE` (type `StatProfile`
 | Grip & Wobble | `correctCooldown` | 0.35 | 0.05 to 1.5 | s | Seconds between correction taps. |
 | Collision | `collisionPenalty` | 1 | 0 to 2 | × speed loss | Scales every hazard's speed loss (1 = as authored). |
 | Collision | `collisionTime` | 0.5 | 0.1 to 1.5 | s | Seconds of Collision state (brief momentum loss, doc: 0.3-0.8 s). |
+| Collision | `kidScrapeDrag` | 0.3 | 0 to 1.5 | /s | Speed fraction lost per second while the kid scrapes a wall or stone. A drag only: never Wobble, Collision, Lost Tyre or Boost meter loss |
 | Collision | `lostTyreImpact` | 11 | 4 to 25 | m/s | Impact speed (m/s) that ends in a Lost Tyre instead of a Collision. |
 | Boost | `boostSpeedMult` | 1.4 | 1 to 2 | × top | Top speed multiplier while boosting. |
 | Boost | `boostAccel` | 8 | 1 to 30 | m/s² | Extra acceleration (m/s²) while boosting. |
@@ -59,7 +60,8 @@ File: `packages/sim/src/config.ts`, object `SIM_RULES`. Not on the tuning panel;
 | `cleanCornerMinTime` | 0.7 s | 0.3 to 1.5 | Hard-cornering time a clean corner needs to pay |
 | `wallHitMinImpact` | 2 m/s | 0.5 to 5 | Below this a wall touch is a scrape, above it a Collision |
 | `wallScrub` | 0.15 | 0 to 0.4 | Speed fraction lost scraping a wall |
-| `wallSlideKeep` | 0.35 | 0 to 0.8 | Share of the approach angle kept after a wall hit |
+| `wallSlideTurnRate` | 2.5 rad/s | 1 to 6 | Fastest the heading turns toward the wall tangent while sliding along a wall (a hit no longer snaps it; 2.5 = 0.04 rad per step). Lower is a longer, gentler slide |
+| `wallSlideScrub` | 0.4 /s | 0 to 1.5 | Speed fraction lost per second while in continuous wall contact (the first-contact `wallScrub` and hit penalty are charged once) |
 | `wallSpeedLoss`, `wallWobblePerImpact`, `wallWobbleMax` | 0.35, 0.07, 0.5 | 0 to 0.8 each | Wall Collision penalty |
 | `wallMajorSpeedLoss`, `wallMajorWobble` | 0.5, 0.4 | 0 to 0.9 | Penalty for a wall hit that causes a Lost Tyre |
 | `boostStartWobble` | 0.05 | 0 to 0.2 | Wobble kick when a Boost starts |
@@ -98,7 +100,9 @@ File: `packages/sim/src/config.ts`, object `SIM_CONSTANTS`.
 | `maxStepsPerAdvance` | 8 | 3 to 15 | Catch-up steps per frame after a stall |
 | `maxFrameSeconds` | 0.25 s | 0.1 to 0.5 | Longest frame `advance()` accepts (longer is clamped) |
 | `tyreRadius` | 0.38 m | 0.3 to 0.5 | Tyre size for collisions and drawing |
-| `kidBack`, `kidSide` | 0.5, 0.95 m | 0.2 to 1.2 | Where the kid runs relative to the Tyre (behind, left) |
+| `kidBack`, `kidSide` | 0.55, 0.45 m | 0.2 to 1.2 | Where the kid runs relative to the Tyre (behind, left): about 0.7 m, so the Stick reads short |
+| `kidBehindBack` | 0.9 m | 0.6 to 1.5 | Where the kid stands directly behind the Tyre when a wall blocks the side spot |
+| `kidRadius` | 0.3 m | 0.2 to 0.45 | Kid collision radius against walls and stones (not potholes or bumps) |
 | `maxTilt` | 0.62 rad | 0.3 to 1.0 | Visual lean at full Wobble |
 
 ## 4. Track and obstacles
@@ -109,6 +113,8 @@ File: `packages/sim/src/track.ts`.
 | --- | --- | --- |
 | `GREYBOX_TRACK_DEF.halfWidth` | Road half-width (default 4.5 m) | 3.5 to 7 |
 | `GREYBOX_TRACK_DEF.control` | Closed loop of control points (metres). Keep bends no tighter than about 5 m radius or the inside edge folds | any closed loop |
+| `GREYBOX_TRACK_DEF.checkpoints` | Checkpoints as fractions of the Lap from the start line (default 0.25, 0.5, 0.75). Strictly rising, between 0 and 1; `buildTrack` throws otherwise. Empty = no Lap rules on that Track. Put one in every long section so a shortcut must skip one | 3 to 8 gates, each at least a few road widths apart |
+| `GREYBOX_TRACK_DEF.startArc` | Optional. Arc length (m) of the start/finish line, where the Racer starts. Defaults to `SIM_RULES.startArc` | 0 to track length |
 | `GREYBOX_TRACK_DEF.obstacles` | Obstacle list: `kind` (pothole, stone, bump), `at` (0 to 1 along the loop), `offset` (m from centre, + is left) | offset within halfWidth minus 1 |
 | `OBSTACLE_TEMPLATES` (in `config.ts`) | Per kind: `radius`, `speedLoss`, `wobble`, `speedScaled`, `solid` (pothole 0.75, 0.4, 0.28; stone 0.5, 0.55, 0.45, solid; bump 0.3, 0.2, 0.55, speed-scaled) | speedLoss 0 to 0.9, wobble 0 to 0.8 |
 
@@ -121,6 +127,14 @@ File: `packages/sim/src/track.ts`.
 | `querySearchWindow` | 24 points | 8 to 60 | How far around the last position the nearest-road search looks (speed vs. safety at high speed) |
 | `queryFallbackHalfWidths` | 3 | 2 to 6 | Distance (road half-widths) beyond which the search covers the whole loop |
 | `bumpHalfLengthInHalfWidths` | 1 | 0.5 to 1 | Speed bump length across the road |
+
+### Circuit Race (`RACE_RULES` in `config.ts`)
+
+| Setting | Default | Safe range | What it changes |
+| --- | --- | --- | --- |
+| `lapCount` | 2 | 1 to 5 | Laps before the race is Finished. Also `new Sim({ lapCount })` per race |
+| `maxProgressStep` | 3 m | 1 to 10 | Biggest forward move in one step that can still pass a Checkpoint or the line; bigger is a shortcut/teleport and passes nothing. Keep well above top speed x dt (about 0.4 m) |
+| `finishedDrag` | 4 m/s² | 1 to 10 | How fast a Finished Racer coasts to a stop |
 
 ## 5. Chase camera (live-tunable)
 
@@ -171,9 +185,16 @@ Colours are hex numbers; any value is safe. Keep the Racer and the track readabl
 | same | `fpsRepaintMs`, `fpsSmoothing` | Dev FPS readout (shown in `pnpm dev` only) | any |
 | `apps/web/src/style.css` `:root` | `--touch-min` (48), `--steer-pad-height` (96), `--steer-pad-width`, `--push-size` (104), `--push-auto-size` (84), `--boost-size` (80), `--fix-size` (72), `--hud-width` (270) | Touch target and HUD sizes. Keep every tappable target at 48 px or more | 48 px and up |
 | same | other `:root` colour variables | HUD colours (state is never colour only: it also has text) | any |
-| `apps/web/src/input.ts` | key bindings in `keyDown` and `read` | Keyboard controls | any free keys |
+| `apps/web/src/config/keyBindings.ts` | `KEY_BINDINGS`, `PREVENT_DEFAULT_KEYS` | All keyboard bindings in one table (`KeyboardEvent.code`). Test checks no key is bound twice. Push = W / Up (manual mode only), Boost = Space (hold) | any free keys; keep Boost off keys held to "go faster" |
 | `apps/web/src/config/frameRate.ts` | `FRAME_RATE_OPTIONS` (value, label, fps), `DEFAULT_FRAME_RATE` | Player frame-rate cap choices in the toolbar (Max / 60 / 30). `fps: 0` means draw every display refresh. Add an entry to offer another cap | fps 0, or 20 to 120; default `"max"` |
 | same | `FRAME_PACING.earlyToleranceMs`, `stallIntervals` | Pacing: how early a rAF callback may arrive and still draw (jitter); after a gap of this many cap intervals the schedule restarts | 0.5 to 3 ms; 2 to 10 |
+| `apps/web/src/config/race.ts` `RACE_TEXT` | every Circuit Race string (Lap label, toasts "Checkpoint", "Lap 2!", "Final lap!", "Missed checkpoint: go back", finish screen, "Race again") | Wording. Keep it short: toasts sit over the track | short phrases |
+| same | `RACE_UI.finishScreenDelayMs` | Pause between crossing the line and the finish screen opening | 0 to 2000 ms |
+| same | `RACE_UI.missedGateThrottleMs` | Minimum gap between "Missed checkpoint" toasts | 2000 to 10000 ms |
+| same | `RACE_UI.secondsPerMinute`, `hundredthsPerSecond` | Time format (m:ss.cc) | do not change |
+| same | `GATE_LOOK` (`postInset`, `postWidth`, `checkpointHeight`, `beamHeight`, `beamThickness`, colours, `groundLineWidth`) | Checkpoint gates: an arch plus a yellow ground line across the road | height 2 to 4 m, width 0.2 to 0.6 m |
+| same | `GATE_LOOK` (`startHeight`, `startCells`, `startRows`, `startColorA/B`, `startPostColor`) | Start/finish line: taller arch with chequered beam and chequered road strip (different shape from Checkpoints, so not colour only) | `startCells` 6 to 20 (even); `startHeight` above `checkpointHeight` |
+| `apps/web/src/style.css` `:root` | `--racehud-height` (34), `--finish-button-height` (64), `--finish-button-width` (220) | Race strip height (toasts sit below it); "Race again" button size | button at least 48 px |
 | `apps/web/src/settings.ts` | `KEY`, signature | Saved Push mode, frame-rate cap, handling and camera values in the browser. Saved sliders reset automatically when the set of tunables changes | n/a |
 
 ## 8. Build and dev

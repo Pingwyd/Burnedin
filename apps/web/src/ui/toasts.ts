@@ -8,10 +8,10 @@ export class Toasts {
   readonly root = el("div", "toasts");
   private readonly lastShown = new Map<string, number>();
 
-  show(text: string, kind: ToastKind, throttleKey?: string): void {
+  show(text: string, kind: ToastKind, throttleKey?: string, gapMs?: number): void {
     const now = performance.now();
     const key = throttleKey ?? text;
-    const gap = throttleKey ? UI_CONFIG.toastPushThrottleMs : UI_CONFIG.toastThrottleMs;
+    const gap = gapMs ?? (throttleKey ? UI_CONFIG.toastPushThrottleMs : UI_CONFIG.toastThrottleMs);
     if (now - (this.lastShown.get(key) ?? 0) < gap) return;
     this.lastShown.set(key, now);
     const t = el("div", `toast ${kind}`, text);

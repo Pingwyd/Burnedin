@@ -1,11 +1,12 @@
 import { SIM_CONSTANTS, SIM_RULES } from "./config";
-import { closestOnSegment, clamp, wrapAngle } from "./math";
+import { approach, closestOnSegment, clamp, wrapAngle } from "./math";
 import { gainMeter, stopBoost } from "./boostMeter";
 import { loseTyre, setRacer } from "./racerState";
 import { queryTrack, type Obstacle, type TrackQuery } from "./track";
 import type { SimContext } from "./context";
 
-const { tyreRadius } = SIM_CONSTANTS;
+const { tyreRadius, kidRadius } = SIM_CONSTANTS;
+const { dt } = SIM_CONSTANTS;
 const R = SIM_RULES;
 
 /** Values of SimState.obstacleStatus (see ObstacleStatus in types.ts). */
@@ -14,36 +15,93 @@ const NEAR = 1;
 const HIT_COOLING = 2;
 const NEAR_MISS_PAID = 3;
 
-/** Move the Tyre back inside the road edge by `over` metres, toward the centreline. */
-function pushBackFromWall(ctx: SimContext, q: TrackQuery, over: number): void {
-  const t = ctx.state.tyre;
+/** Move a body back inside the road edge by `over` metres, toward the centreline. */
+function pushBackFromWall(body: { x: number; y: number }, q: TrackQuery, over: number): void {
   const side = Math.sign(q.lateral); // + left wall, - right wall
   // Left normal is (ty, -tx).
-  t.x -= side * q.tangent.y * over;
-  t.y -= side * -q.tangent.x * over;
+  body.x -= side * q.tangent.y * over;
+  body.y -= side * -q.tangent.x * over;
 }
 
-/** Wall contact while rolling: push back, slide along it, and scrape or collide by impact. */
+/** How far (m) a body of `radius` at lateral offset `lateral` is past the road edge; <= 0 when inside. */
+function wallOvershoot(ctx: SimContext, lateral: number, radius: number): number {
+  return Math.abs(lateral) - (ctx.track.halfWidth - radius);
+}
+
+/**
+ * Keep the kid inside the road walls and out of solid obstacles (stones). Potholes
+ * and speed bumps are stepped over. Returns what it touched, or null. Never a hit:
+ * the caller turns contact into a scrape.
+ */
+export function collideKid(ctx: SimContext): "wall" | "stone" | null {
+  const { state: s, track } = ctx;
+  const k = s.kid;
+  let touched: "wall" | "stone" | null = null;
+  for (const o of track.obstacles) {
+    if (!o.solid) continue;
+    const contact = closestOnSegment(k.x, k.y, o.a.x, o.a.y, o.b.x, o.b.y);
+    const gap = contact.dist - o.radius - kidRadius;
+    if (gap >= 0) continue;
+    touched = "stone";
+    if (contact.dist > 0) {
+      // Push straight out of the stone.
+      k.x -= ((k.x - contact.x) / contact.dist) * gap;
+      k.y -= ((k.y - contact.y) / contact.dist) * gap;
+    } else {
+      k.x += o.radius + kidRadius;
+    }
+  }
+  const q = queryTrack(track, k.x, k.y, s.trackIndex);
+  const over = wallOvershoot(ctx, q.lateral, kidRadius);
+  if (over > 0) {
+    pushBackFromWall(k, q, over);
+    touched = "wall";
+  }
+  return touched;
+}
+
+/** True if the kid would be inside a wall standing at (x, y). */
+export function spotBlockedByWall(ctx: SimContext, x: number, y: number): boolean {
+  const q = queryTrack(ctx.track, x, y, ctx.state.trackIndex);
+  return wallOvershoot(ctx, q.lateral, kidRadius) > 0;
+}
+
+/**
+ * Wall contact while rolling. The Tyre is pushed back inside the road edge and
+ * its heading eases toward the wall tangent at a capped rate, so a hit never
+ * snaps the heading. The scrape or Collision is charged once, when contact
+ * starts; while `wallSliding` stays set the Tyre only pays a small drag.
+ */
 export function collideWalls(ctx: SimContext): void {
   const { state: s, profile: p, track } = ctx;
   const t = s.tyre;
   const q = queryTrack(track, t.x, t.y, s.trackIndex);
   s.trackIndex = q.index;
   const limit = track.halfWidth - tyreRadius;
-  if (Math.abs(q.lateral) <= limit) return;
+  if (Math.abs(q.lateral) <= limit) {
+    s.wallSliding = false;
+    return;
+  }
 
   const side = Math.sign(q.lateral);
-  pushBackFromWall(ctx, q, Math.abs(q.lateral) - limit);
+  pushBackFromWall(t, q, Math.abs(q.lateral) - limit);
 
   // Angle of travel relative to the track tangent (assumes the Racer travels forward).
   const tangentAngle = Math.atan2(q.tangent.y, q.tangent.x);
   const diff = wrapAngle(t.heading - tangentAngle);
   // Moving outward means turning toward the wall: left wall (+) is outward when diff < 0.
   const intoWall = -side * Math.sin(diff) * t.speed;
-  if (intoWall <= 0) return;
+  if (intoWall <= 0) {
+    s.wallSliding = false;
+    return;
+  }
   s.cornerDirty = true;
-  // Slide along the wall: keep part of the angle.
-  t.heading = wrapAngle(tangentAngle + diff * R.wallSlideKeep);
+  t.heading = wrapAngle(tangentAngle + approach(diff, 0, R.wallSlideTurnRate * dt));
+  if (s.wallSliding) {
+    t.speed *= 1 - R.wallSlideScrub * dt;
+    return;
+  }
+  s.wallSliding = true;
   t.speed *= 1 - R.wallScrub;
   if (intoWall >= p.lostTyreImpact) {
     hit(ctx, "wall", R.wallMajorSpeedLoss, R.wallMajorWobble, true, true);
@@ -59,7 +117,7 @@ export function keepTyreOnRoad(ctx: SimContext): void {
   const q = queryTrack(track, t.x, t.y, s.trackIndex);
   const limit = track.halfWidth - tyreRadius;
   if (Math.abs(q.lateral) > limit) {
-    pushBackFromWall(ctx, q, Math.abs(q.lateral) - limit);
+    pushBackFromWall(t, q, Math.abs(q.lateral) - limit);
     t.speed *= R.offRoadSpeedKeep;
   }
 }

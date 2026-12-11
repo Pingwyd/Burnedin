@@ -1,4 +1,5 @@
 import type { SimInput } from "@burnedin/sim";
+import { actionFor, isHeld, PREVENT_DEFAULT_KEYS } from "./config/keyBindings";
 
 /**
  * Collects keyboard and touch into one SimInput per frame. Presses are latched so
@@ -28,31 +29,28 @@ export class InputState {
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && (t as HTMLInputElement).type !== "range"))) return;
     if (e.repeat) {
-      if (GAME_KEYS.has(e.code)) e.preventDefault();
+      if (PREVENT_DEFAULT_KEYS.has(e.code)) e.preventDefault();
       return;
     }
     this.keys.add(e.code);
-    if (GAME_KEYS.has(e.code)) e.preventDefault();
-    if (e.code === "KeyD" || e.code === "ArrowRight") this.steerLatch = 1;
-    if (e.code === "KeyA" || e.code === "ArrowLeft") this.steerLatch = -1;
-    switch (e.code) {
-      case "Space":
+    if (PREVENT_DEFAULT_KEYS.has(e.code)) e.preventDefault();
+    switch (actionFor(e.code)) {
+      case "steerRight":
+        this.steerLatch = 1;
+        break;
+      case "steerLeft":
+        this.steerLatch = -1;
+        break;
+      case "push":
         this.pushLatch = true;
         break;
-      case "ShiftLeft":
-      case "ShiftRight":
-      case "ArrowDown":
-      case "KeyS":
+      case "correct":
         this.correctLatch = true;
         break;
-      case "KeyP":
-        this.onCommand("pushMode");
-        break;
-      case "KeyR":
-        this.onCommand("reset");
-        break;
-      case "KeyT":
-        this.onCommand("panel");
+      case "pushMode":
+      case "reset":
+      case "panel":
+        this.onCommand(actionFor(e.code) as "pushMode" | "reset" | "panel");
         break;
     }
   }
@@ -70,18 +68,22 @@ export class InputState {
     this.touchPush = false;
     this.touchBoost = false;
     this.touchCorrect = false;
+    this.pushLatch = false;
+    this.correctLatch = false;
+    this.steerLatch = 0;
   }
 
   /** Build this frame's input and consume latched presses. */
   read(autoPush: boolean): SimInput {
     const k = this.keys;
-    const keySteer = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
+    const keySteer = (isHeld(k, "steerRight") ? 1 : 0) - (isHeld(k, "steerLeft") ? 1 : 0);
     const steer = this.touchSteer !== 0 ? this.touchSteer : keySteer !== 0 ? keySteer : this.steerLatch;
     const input: SimInput = {
       steer,
-      push: k.has("Space") || this.touchPush || this.pushLatch,
-      boost: k.has("KeyW") || k.has("ArrowUp") || k.has("KeyB") || this.touchBoost,
-      correct: k.has("ShiftLeft") || k.has("ShiftRight") || k.has("ArrowDown") || k.has("KeyS") || this.touchCorrect || this.correctLatch,
+      // Keyboard Push is manual-mode only; held or tapped W / Up in auto mode does nothing.
+      push: (!autoPush && (isHeld(k, "push") || this.pushLatch)) || this.touchPush,
+      boost: isHeld(k, "boost") || this.touchBoost,
+      correct: isHeld(k, "correct") || this.touchCorrect || this.correctLatch,
       autoPush,
     };
     this.pushLatch = false;
@@ -90,5 +92,3 @@ export class InputState {
     return input;
   }
 }
-
-const GAME_KEYS = new Set(["Space", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "ShiftLeft", "ShiftRight"]);

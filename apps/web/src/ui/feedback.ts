@@ -1,13 +1,20 @@
 import type { SimEvent } from "@burnedin/sim";
+import { RACE_TEXT, RACE_UI } from "../config/race";
 import { UI_CONFIG } from "../config/ui";
 import type { Toasts } from "./toasts";
 
 const COLLISION_TEXT = { wall: "Wall!", pothole: "Pothole!", stone: "Stone!", bump: "Speed bump!" } as const;
 const METER_TEXT = { cleanCorner: "Clean corner! +Boost", nearMiss: "Near miss! +Boost", wobbleSaved: "Wobble saved! +Boost" } as const;
 
+/** The Racer drove over a gate out of order. */
+export function showMissedGate(toasts: Toasts): void {
+  toasts.show(RACE_TEXT.missedGate, "bad", "missedGate", RACE_UI.missedGateThrottleMs);
+}
+
 /** Turns sim events into feedback messages. */
-export function showEventFeedback(events: readonly SimEvent[], toasts: Toasts): void {
-  for (const e of events) {
+export function showEventFeedback(events: readonly SimEvent[], count: number, lapCount: number, toasts: Toasts): void {
+  for (let i = 0; i < count; i++) {
+    const e = events[i]!;
     switch (e.type) {
       case "meterGain":
         toasts.show(METER_TEXT[e.reason], "good");
@@ -29,6 +36,13 @@ export function showEventFeedback(events: readonly SimEvent[], toasts: Toasts): 
         break;
       case "boostStart":
         toasts.show("BOOST", "info", "boost");
+        break;
+      case "checkpointPassed":
+        toasts.show(RACE_TEXT.checkpoint, "info");
+        break;
+      case "lapCompleted":
+        // The last Lap ends in the finish screen instead.
+        if (e.lap < lapCount) toasts.show(e.lap + 1 === lapCount ? RACE_TEXT.finalLap : RACE_TEXT.nextLap(e.lap + 1), "good");
         break;
       default:
         break;
