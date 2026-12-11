@@ -180,6 +180,7 @@ function initialState(track: Track): SimState {
     cornerTime: 0,
     cornerDirty: false,
     grabbed: false,
+    wallSliding: false,
     obstacleStatus: track.obstacles.map((): ObstacleStatus => 0),
     progress: { s: R.startArc, lateral: 0 },
     trackIndex: R.startArc,

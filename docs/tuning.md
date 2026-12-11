@@ -59,7 +59,8 @@ File: `packages/sim/src/config.ts`, object `SIM_RULES`. Not on the tuning panel;
 | `cleanCornerMinTime` | 0.7 s | 0.3 to 1.5 | Hard-cornering time a clean corner needs to pay |
 | `wallHitMinImpact` | 2 m/s | 0.5 to 5 | Below this a wall touch is a scrape, above it a Collision |
 | `wallScrub` | 0.15 | 0 to 0.4 | Speed fraction lost scraping a wall |
-| `wallSlideKeep` | 0.35 | 0 to 0.8 | Share of the approach angle kept after a wall hit |
+| `wallSlideTurnRate` | 2.5 rad/s | 1 to 6 | Fastest the heading turns toward the wall tangent while sliding along a wall (a hit no longer snaps it; 2.5 = 0.04 rad per step). Lower is a longer, gentler slide |
+| `wallSlideScrub` | 0.4 /s | 0 to 1.5 | Speed fraction lost per second while in continuous wall contact (the first-contact `wallScrub` and hit penalty are charged once) |
 | `wallSpeedLoss`, `wallWobblePerImpact`, `wallWobbleMax` | 0.35, 0.07, 0.5 | 0 to 0.8 each | Wall Collision penalty |
 | `wallMajorSpeedLoss`, `wallMajorWobble` | 0.5, 0.4 | 0 to 0.9 | Penalty for a wall hit that causes a Lost Tyre |
 | `boostStartWobble` | 0.05 | 0 to 0.2 | Wobble kick when a Boost starts |

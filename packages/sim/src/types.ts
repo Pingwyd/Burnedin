@@ -88,6 +88,8 @@ export interface SimState {
   obstacleStatus: ObstacleStatus[];
   /** Arc length along the track and lateral offset of the Tyre. */
   progress: { s: number; lateral: number };
+  /** The Tyre is in continuous wall contact (the hit was already charged). */
+  wallSliding: boolean;
   /** Centreline segment last nearest to the Tyre; a search hint, not gameplay state. */
   trackIndex: number;
   stats: RunStats;

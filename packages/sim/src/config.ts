@@ -236,8 +236,10 @@ export const SIM_RULES = {
   wallHitMinImpact: 2,
   /** Fraction of speed lost scraping a wall. */
   wallScrub: 0.15,
-  /** Fraction of the approach angle kept after a wall hit (lower = straighter slide). */
-  wallSlideKeep: 0.35,
+  /** While sliding along a wall the heading turns toward the wall tangent at most this fast (rad/s). */
+  wallSlideTurnRate: 2.5,
+  /** Speed fraction lost per second while sliding along a wall (after the first-contact scrub). */
+  wallSlideScrub: 0.4,
   /** Wall Collision: speed loss fraction, and Wobble gained per m/s of impact (capped at wallWobbleMax). */
   wallSpeedLoss: 0.35,
   wallWobblePerImpact: 0.07,

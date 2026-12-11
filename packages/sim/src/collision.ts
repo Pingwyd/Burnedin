@@ -1,11 +1,12 @@
 import { SIM_CONSTANTS, SIM_RULES } from "./config";
-import { closestOnSegment, clamp, wrapAngle } from "./math";
+import { approach, closestOnSegment, clamp, wrapAngle } from "./math";
 import { gainMeter, stopBoost } from "./boostMeter";
 import { loseTyre, setRacer } from "./racerState";
 import { queryTrack, type Obstacle, type TrackQuery } from "./track";
 import type { SimContext } from "./context";
 
 const { tyreRadius } = SIM_CONSTANTS;
+const { dt } = SIM_CONSTANTS;
 const R = SIM_RULES;
 
 /** Values of SimState.obstacleStatus (see ObstacleStatus in types.ts). */
@@ -23,14 +24,22 @@ function pushBackFromWall(ctx: SimContext, q: TrackQuery, over: number): void {
   t.y -= side * -q.tangent.x * over;
 }
 
-/** Wall contact while rolling: push back, slide along it, and scrape or collide by impact. */
+/**
+ * Wall contact while rolling. The Tyre is pushed back inside the road edge and
+ * its heading eases toward the wall tangent at a capped rate, so a hit never
+ * snaps the heading. The scrape or Collision is charged once, when contact
+ * starts; while `wallSliding` stays set the Tyre only pays a small drag.
+ */
 export function collideWalls(ctx: SimContext): void {
   const { state: s, profile: p, track } = ctx;
   const t = s.tyre;
   const q = queryTrack(track, t.x, t.y, s.trackIndex);
   s.trackIndex = q.index;
   const limit = track.halfWidth - tyreRadius;
-  if (Math.abs(q.lateral) <= limit) return;
+  if (Math.abs(q.lateral) <= limit) {
+    s.wallSliding = false;
+    return;
+  }
 
   const side = Math.sign(q.lateral);
   pushBackFromWall(ctx, q, Math.abs(q.lateral) - limit);
@@ -40,10 +49,17 @@ export function collideWalls(ctx: SimContext): void {
   const diff = wrapAngle(t.heading - tangentAngle);
   // Moving outward means turning toward the wall: left wall (+) is outward when diff < 0.
   const intoWall = -side * Math.sin(diff) * t.speed;
-  if (intoWall <= 0) return;
+  if (intoWall <= 0) {
+    s.wallSliding = false;
+    return;
+  }
   s.cornerDirty = true;
-  // Slide along the wall: keep part of the angle.
-  t.heading = wrapAngle(tangentAngle + diff * R.wallSlideKeep);
+  t.heading = wrapAngle(tangentAngle + approach(diff, 0, R.wallSlideTurnRate * dt));
+  if (s.wallSliding) {
+    t.speed *= 1 - R.wallSlideScrub * dt;
+    return;
+  }
+  s.wallSliding = true;
   t.speed *= 1 - R.wallScrub;
   if (intoWall >= p.lostTyreImpact) {
     hit(ctx, "wall", R.wallMajorSpeedLoss, R.wallMajorWobble, true, true);
