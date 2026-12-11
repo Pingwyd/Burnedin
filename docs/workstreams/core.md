@@ -3,7 +3,7 @@
 Last updated after the wall-slide easing, Checkpoints/Laps and `drainEventsInto`. Read `CLAUDE.md`, `docs/decisions.md` and `docs/tuning.md` first.
 
 ## Current state
-Playable greybox: one Racer (kid beside a separate upright Tyre, joined by a Stick) on a closed test loop with potholes, stones and speed bumps. Racer states: Ready, Rolling, Wobble, Boost, Collision, Lost Tyre, Recovering, Finished (after the last Lap). Camera 3/4 vs Chase and Push auto vs manual are in-game toggles. Dev tuning panel (key T). `pnpm lint`, `typecheck`, `test` pass; 55 sim tests (incl. the golden replay).
+Playable greybox: one Racer (kid beside a separate upright Tyre, joined by a Stick) on a closed test loop with potholes, stones and speed bumps. Racer states: Ready, Rolling, Wobble, Boost, Collision, Lost Tyre, Recovering, Finished (after the last Lap). Camera 3/4 vs Chase and Push auto vs manual are in-game toggles. Dev tuning panel (key T). `pnpm lint`, `typecheck`, `test` pass; 64 sim tests (incl. the golden replay).
 
 ## Module map
 `packages/sim/src` (pure, no DOM/Phaser; ESLint and `scripts/check-sim-purity.mjs` enforce it):
@@ -19,13 +19,13 @@ Playable greybox: one Racer (kid beside a separate upright Tyre, joined by a Sti
   - `boostMeter.ts`: Boost start/hold/drain, meter gain, clean-corner awards.
   - `collision.ts`: wall contact, `keepTyreOnRoad`, obstacle contact and near misses, hit effects.
   - `recovery.ts`: Lost Tyre fall, Recovering (kid runs, grabs, stands the Tyre up), restart.
-  - `kid.ts`: `kidSpot`, `followWithKid`.
+  - `kid.ts`: `kidSpot`, `followWithKid` (picks the side spot, or directly behind the Tyre when the side spot would be inside a wall), `keepKidInWorld` (kid collision + `kidScrape` event; used in every Racer state).
   - `progress.ts`: track progress and distance.
   - `laps.ts`: Circuit Race rules. Passes the next gate (Checkpoint or start line) when progress crosses it forwards in one step of at most `RACE_RULES.maxProgressStep`; a Lap counts only after every Checkpoint in order; finishes after `lapCount` Laps. Keeps `state.race` (lap, nextCheckpoint, lastArc, lapStartTime, finishTime, `progress`). `race.progress` = Laps + fraction of the Lap, measured from the last gate passed and capped at the next one, so a shortcut gains nothing: rank on it. Does nothing on a Track with no Checkpoints.
   - `finish.ts`: Finished: the Tyre coasts to a stop on the road, input ignored.
 - `track.ts`: loop built from a Catmull-Rom spline, `queryTrack` (windowed nearest centreline), the greybox track data.
 - `math.ts`: vector/angle/easing helpers.
-- `wallSlide.test.ts`, `laps.test.ts`, `events.test.ts`: wall slide, Laps/Checkpoints, `drainEventsInto`.
+- `wallSlide.test.ts`, `laps.test.ts`, `events.test.ts`, `kidCollision.test.ts`: wall slide, Laps/Checkpoints, `drainEventsInto`.
 - `sim.test.ts`: steering, Push, Boost meter, state transitions, determinism, wall-hit pose bound.
 - `golden.test.ts` + `golden-state.json`: scripted ~1900-step replay (Push, Boost, a corrected Wobble, a Wobble ending in Lost Tyre (seeded by hand, like the corrected one) -> Recovering -> Rolling, wall and bump hits, near misses). Its final `SimState` and event list must not change in a refactor; regenerate with `vitest -u` only for an intentional behaviour change, and say why in the commit. The corrected Wobble is set up by hand (`setup` sets `tyre.wobble`), because cornering rarely reaches Wobble on the greybox track.
 
@@ -44,6 +44,7 @@ Playable greybox: one Racer (kid beside a separate upright Tyre, joined by a Sti
 - **Events:** new `checkpointPassed {index, lap}`, `lapCompleted {lap, lapTime}` (lap = Laps completed, 1-based), `raceFinished {time}`; on the finishing step the order is lapCompleted, raceFinished, then `stateChange` to Finished. Use `sim.drainEventsInto(out)` (copies into the caller's array from index 0, returns the count, entries past it are stale) instead of `drainEvents()` in the frame loop.
 - **Fixed step:** `Sim.advance(frameSeconds, input)` accumulates time, runs 1/60 s steps (max 8 per frame, then drops the backlog). The same input goes to every step of a frame. `sim.alpha` plus `sim.prev` (pose at the previous step) let `render.ts` interpolate; `sim.state` is the latest step.
 - **Input is the whole run:** `autoPush` travels inside `SimInput`, so a recorded input list replays exactly. Push and Correct are edge-triggered in the sim (held state in, press detected there); `input.ts` latches taps shorter than a frame.
+- **Kid collision.** `collideKid` (collision.ts, shares the wall-overshoot and push-back code with the Tyre) keeps the kid inside `halfWidth - kidRadius` and out of solid obstacles (stones); potholes and bumps are stepped over. Contact is a scrape, never a hit: the Tyre's speed loses `kidScrapeDrag` per second while attached (a profile tunable on the panel), with no Wobble, Collision state, Lost Tyre or Boost meter loss. `state.kidScraping` + event `kidScrape {source}` on contact start (Web: dust/sound). Applies in Lost Tyre and Recovering too (no drag there). Kid spacing is now `kidBack` 0.55, `kidSide` 0.45 (was 0.5 / 0.95). The golden was regenerated a third time for this (spacing, behind-spot and the new field change the kid's path).
 - **Kid and Tyre are separate bodies.** While attached the Tyre is moved by the sim and the kid just eases toward a spot behind-left of it (`kidSpot`). Wall and obstacle collision uses the Tyre only. In Lost Tyre the kid keeps momentum and brakes; in Recovering the kid runs to the Tyre, grabs it, stands it up, then sets it rolling along the track tangent.
 - **Steering:** turn rate = steer x speed / (turnRadius + gain x speed); steer input slews. Stress = lateral acceleration / grip.
 - **Wobble:** a 0..1 level. Stress over `wobbleThreshold` builds it; calm decays it (not in Wobble state, not while boosting); in Wobble it grows by itself until corrected. At 1 it is a Lost Tyre. Visual tilt = sin(phase) x wobble x max tilt. Correct taps subtract `correctStrength` x (0.5 + stability) with a cooldown.
