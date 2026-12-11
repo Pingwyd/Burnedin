@@ -202,6 +202,7 @@ function initialState(track: Track): SimState {
     cornerDirty: false,
     grabbed: false,
     wallSliding: false,
+    kidScraping: false,
     obstacleStatus: track.obstacles.map((): ObstacleStatus => 0),
     progress: { s: track.startArc, lateral: 0 },
     trackIndex: track.startArc,

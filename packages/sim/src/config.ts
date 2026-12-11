@@ -62,6 +62,8 @@ export interface StatProfile {
   collisionTime: number;
   /** Impact speed (m/s) that ends in a Lost Tyre instead of a Collision. */
   lostTyreImpact: number;
+  /** Speed fraction lost per second while the kid scrapes a wall or stone (a drag, never a hit). */
+  kidScrapeDrag: number;
 
   // Boost + Boost meter
   /** Top speed multiplier while boosting. */
@@ -117,6 +119,7 @@ export const DEFAULT_PROFILE: StatProfile = {
   collisionPenalty: 1,
   collisionTime: 0.5,
   lostTyreImpact: 11,
+  kidScrapeDrag: 0.3,
 
   boostSpeedMult: 1.4,
   boostAccel: 8,
@@ -172,6 +175,7 @@ export const TUNABLES: Record<keyof StatProfile, TunableMeta> = {
   collisionPenalty: { label: "Collision penalty", group: "Collision", min: 0, max: 2, step: 0.05, unit: "× speed loss" },
   collisionTime: { label: "Collision recovery", group: "Collision", min: 0.1, max: 1.5, step: 0.05, unit: "s" },
   lostTyreImpact: { label: "Lost Tyre impact speed", group: "Collision", min: 4, max: 25, step: 0.25, unit: "m/s" },
+  kidScrapeDrag: { label: "Kid scrape drag", group: "Collision", min: 0, max: 1.5, step: 0.05, unit: "/s" },
 
   boostSpeedMult: { label: "Boost top speed", group: "Boost", min: 1, max: 2, step: 0.01, unit: "× top" },
   boostAccel: { label: "Boost acceleration", group: "Boost", min: 1, max: 30, step: 0.5, unit: "m/s²" },
@@ -195,9 +199,13 @@ export const SIM_CONSTANTS = {
   /** Longest frame (s) advance() accepts; longer frames are clamped. */
   maxFrameSeconds: 0.25,
   tyreRadius: 0.38,
-  /** The kid runs beside the Tyre: this far behind it and this far to its left. */
-  kidBack: 0.5,
-  kidSide: 0.95,
+  /** The kid runs beside the Tyre: this far behind it and this far to its left (about 0.7 m, a short guiding Stick). */
+  kidBack: 0.55,
+  kidSide: 0.45,
+  /** Where the kid stands, directly behind the Tyre, when the side spot would be inside a wall. */
+  kidBehindBack: 0.9,
+  /** The kid's collision radius (m) against walls and solid obstacles. */
+  kidRadius: 0.3,
   /** Visual tilt (rad) at Wobble 1. */
   maxTilt: 0.62,
 } as const;

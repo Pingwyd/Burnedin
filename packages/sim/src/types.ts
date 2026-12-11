@@ -104,6 +104,8 @@ export interface SimState {
   obstacleStatus: ObstacleStatus[];
   /** Arc length along the track and lateral offset of the Tyre. */
   progress: { s: number; lateral: number };
+  /** The kid is touching a wall or solid obstacle (a scrape in progress). */
+  kidScraping: boolean;
   /** The Tyre is in continuous wall contact (the hit was already charged). */
   wallSliding: boolean;
   /** Centreline segment last nearest to the Tyre; a search hint, not gameplay state. */
@@ -122,6 +124,8 @@ export type SimEvent =
   | { type: "collision"; source: "wall" | "pothole" | "stone" | "bump"; major: boolean }
   | { type: "lostTyre" }
   | { type: "recovered" }
+  /** The kid starts scraping a wall or a stone: a small continuous drag, no hit. */
+  | { type: "kidScrape"; source: "wall" | "stone" }
   | { type: "checkpointPassed"; index: number; lap: number }
   | { type: "lapCompleted"; lap: number; lapTime: number }
   | { type: "raceFinished"; time: number };

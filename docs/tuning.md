@@ -33,6 +33,7 @@ File: `packages/sim/src/config.ts`, object `DEFAULT_PROFILE` (type `StatProfile`
 | Grip & Wobble | `correctCooldown` | 0.35 | 0.05 to 1.5 | s | Seconds between correction taps. |
 | Collision | `collisionPenalty` | 1 | 0 to 2 | × speed loss | Scales every hazard's speed loss (1 = as authored). |
 | Collision | `collisionTime` | 0.5 | 0.1 to 1.5 | s | Seconds of Collision state (brief momentum loss, doc: 0.3-0.8 s). |
+| Collision | `kidScrapeDrag` | 0.3 | 0 to 1.5 | /s | Speed fraction lost per second while the kid scrapes a wall or stone. A drag only: never Wobble, Collision, Lost Tyre or Boost meter loss |
 | Collision | `lostTyreImpact` | 11 | 4 to 25 | m/s | Impact speed (m/s) that ends in a Lost Tyre instead of a Collision. |
 | Boost | `boostSpeedMult` | 1.4 | 1 to 2 | × top | Top speed multiplier while boosting. |
 | Boost | `boostAccel` | 8 | 1 to 30 | m/s² | Extra acceleration (m/s²) while boosting. |
@@ -99,7 +100,9 @@ File: `packages/sim/src/config.ts`, object `SIM_CONSTANTS`.
 | `maxStepsPerAdvance` | 8 | 3 to 15 | Catch-up steps per frame after a stall |
 | `maxFrameSeconds` | 0.25 s | 0.1 to 0.5 | Longest frame `advance()` accepts (longer is clamped) |
 | `tyreRadius` | 0.38 m | 0.3 to 0.5 | Tyre size for collisions and drawing |
-| `kidBack`, `kidSide` | 0.5, 0.95 m | 0.2 to 1.2 | Where the kid runs relative to the Tyre (behind, left) |
+| `kidBack`, `kidSide` | 0.55, 0.45 m | 0.2 to 1.2 | Where the kid runs relative to the Tyre (behind, left): about 0.7 m, so the Stick reads short |
+| `kidBehindBack` | 0.9 m | 0.6 to 1.5 | Where the kid stands directly behind the Tyre when a wall blocks the side spot |
+| `kidRadius` | 0.3 m | 0.2 to 0.45 | Kid collision radius against walls and stones (not potholes or bumps) |
 | `maxTilt` | 0.62 rad | 0.3 to 1.0 | Visual lean at full Wobble |
 
 ## 4. Track and obstacles

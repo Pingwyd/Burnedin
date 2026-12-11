@@ -5,7 +5,7 @@ import { loseTyre, setRacer } from "./racerState";
 import { queryTrack, type Obstacle, type TrackQuery } from "./track";
 import type { SimContext } from "./context";
 
-const { tyreRadius } = SIM_CONSTANTS;
+const { tyreRadius, kidRadius } = SIM_CONSTANTS;
 const { dt } = SIM_CONSTANTS;
 const R = SIM_RULES;
 
@@ -15,13 +15,55 @@ const NEAR = 1;
 const HIT_COOLING = 2;
 const NEAR_MISS_PAID = 3;
 
-/** Move the Tyre back inside the road edge by `over` metres, toward the centreline. */
-function pushBackFromWall(ctx: SimContext, q: TrackQuery, over: number): void {
-  const t = ctx.state.tyre;
+/** Move a body back inside the road edge by `over` metres, toward the centreline. */
+function pushBackFromWall(body: { x: number; y: number }, q: TrackQuery, over: number): void {
   const side = Math.sign(q.lateral); // + left wall, - right wall
   // Left normal is (ty, -tx).
-  t.x -= side * q.tangent.y * over;
-  t.y -= side * -q.tangent.x * over;
+  body.x -= side * q.tangent.y * over;
+  body.y -= side * -q.tangent.x * over;
+}
+
+/** How far (m) a body of `radius` at lateral offset `lateral` is past the road edge; <= 0 when inside. */
+function wallOvershoot(ctx: SimContext, lateral: number, radius: number): number {
+  return Math.abs(lateral) - (ctx.track.halfWidth - radius);
+}
+
+/**
+ * Keep the kid inside the road walls and out of solid obstacles (stones). Potholes
+ * and speed bumps are stepped over. Returns what it touched, or null. Never a hit:
+ * the caller turns contact into a scrape.
+ */
+export function collideKid(ctx: SimContext): "wall" | "stone" | null {
+  const { state: s, track } = ctx;
+  const k = s.kid;
+  let touched: "wall" | "stone" | null = null;
+  for (const o of track.obstacles) {
+    if (!o.solid) continue;
+    const contact = closestOnSegment(k.x, k.y, o.a.x, o.a.y, o.b.x, o.b.y);
+    const gap = contact.dist - o.radius - kidRadius;
+    if (gap >= 0) continue;
+    touched = "stone";
+    if (contact.dist > 0) {
+      // Push straight out of the stone.
+      k.x -= ((k.x - contact.x) / contact.dist) * gap;
+      k.y -= ((k.y - contact.y) / contact.dist) * gap;
+    } else {
+      k.x += o.radius + kidRadius;
+    }
+  }
+  const q = queryTrack(track, k.x, k.y, s.trackIndex);
+  const over = wallOvershoot(ctx, q.lateral, kidRadius);
+  if (over > 0) {
+    pushBackFromWall(k, q, over);
+    touched = "wall";
+  }
+  return touched;
+}
+
+/** True if the kid would be inside a wall standing at (x, y). */
+export function spotBlockedByWall(ctx: SimContext, x: number, y: number): boolean {
+  const q = queryTrack(ctx.track, x, y, ctx.state.trackIndex);
+  return wallOvershoot(ctx, q.lateral, kidRadius) > 0;
 }
 
 /**
@@ -42,7 +84,7 @@ export function collideWalls(ctx: SimContext): void {
   }
 
   const side = Math.sign(q.lateral);
-  pushBackFromWall(ctx, q, Math.abs(q.lateral) - limit);
+  pushBackFromWall(t, q, Math.abs(q.lateral) - limit);
 
   // Angle of travel relative to the track tangent (assumes the Racer travels forward).
   const tangentAngle = Math.atan2(q.tangent.y, q.tangent.x);
@@ -75,7 +117,7 @@ export function keepTyreOnRoad(ctx: SimContext): void {
   const q = queryTrack(track, t.x, t.y, s.trackIndex);
   const limit = track.halfWidth - tyreRadius;
   if (Math.abs(q.lateral) > limit) {
-    pushBackFromWall(ctx, q, Math.abs(q.lateral) - limit);
+    pushBackFromWall(t, q, Math.abs(q.lateral) - limit);
     t.speed *= R.offRoadSpeedKeep;
   }
 }

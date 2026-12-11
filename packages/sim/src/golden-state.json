@@ -66,6 +66,7 @@
   "push",
   "push",
   "push",
+  "kidScrape",
   "meterGain",
   "push",
   "push",
@@ -81,6 +82,7 @@
   "push",
   "push",
   "push",
+  "meterGain",
   "push",
   "push",
   "hit:wall",
@@ -106,27 +108,27 @@
   "tick": 1920,
   "time": 31.999999999999464,
   "racer": "Rolling",
-  "stateTime": 6.033333333333317,
+  "stateTime": 6.016666666666651,
   "kid": {
-   "x": 59.795487207553855,
-   "y": -81.20190721030049,
-   "heading": -3.0836383916379715,
-   "speed": 4.9796161273748965
+   "x": 60.34003809630318,
+   "y": -81.66813613316117,
+   "heading": -3.0789741143622043,
+   "speed": 4.979688118813652
   },
   "tyre": {
-   "x": 59.06989136485195,
-   "y": -82.19561634916104,
+   "x": 59.53792395949751,
+   "y": -82.16901974455371,
    "heading": -3.084827310060168,
-   "speed": 4.9796161273748965,
+   "speed": 4.979688118813652,
    "wobble": 0,
-   "wobblePhase": 2.439016324536955,
+   "wobblePhase": 2.394696661840608,
    "tilt": 0,
    "fall": 0,
    "fallSide": -1
   },
-  "boostMeter": 0.32749999999999857,
+  "boostMeter": 0.44749999999999857,
   "steer": 0.1,
-  "stress": 0.031193301766265124,
+  "stress": 0.03119406620661372,
   "pendingSpeed": 0,
   "pushTimer": 0.31666666666666665,
   "correctCooldown": 0,
@@ -137,6 +139,7 @@
   "cornerDirty": true,
   "grabbed": false,
   "wallSliding": true,
+  "kidScraping": false,
   "obstacleStatus": [
    0,
    0,
@@ -152,14 +155,14 @@
    0
   ],
   "progress": {
-   "s": 173.07480292417807,
-   "lateral": -4.1199999999999815
+   "s": 172.6060152440634,
+   "lateral": -4.119999999999996
   },
   "trackIndex": 172,
   "stats": {
-   "distance": 159.53382225049268,
+   "distance": 159.1876726863315,
    "cleanCorners": 0,
-   "nearMisses": 4,
+   "nearMisses": 5,
    "wobblesSaved": 1,
    "collisions": 4,
    "lostTyres": 1,
@@ -168,9 +171,9 @@
   "race": {
    "lap": 0,
    "nextCheckpoint": 1,
-   "lastArc": 173.07480292417807,
+   "lastArc": 172.6060152440634,
    "lapStartTime": 0.18333333333333332,
-   "progress": 0.44289721997684944,
+   "progress": 0.44159201791803476,
    "finishTime": null
   }
  }
