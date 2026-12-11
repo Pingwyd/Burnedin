@@ -190,6 +190,9 @@ Colours are hex numbers; any value is safe. Keep the Racer and the track readabl
 | `apps/web/src/config/frameRate.ts` | `FRAME_RATE_OPTIONS` (value, label, fps), `DEFAULT_FRAME_RATE` | Player frame-rate cap choices in the toolbar (Max / 60 / 30). `fps: 0` means draw every display refresh. Add an entry to offer another cap | fps 0, or 20 to 120; default `"max"` |
 | same | `FRAME_PACING.earlyToleranceMs`, `stallIntervals` | Pacing: how early a rAF callback may arrive and still draw (jitter); after a gap of this many cap intervals the schedule restarts | 0.5 to 3 ms; 2 to 10 |
 | `apps/web/src/config/race.ts` `RACE_TEXT` | every Circuit Race string (Lap label, toasts "Checkpoint", "Lap 2!", "Final lap!", "Missed checkpoint: go back", finish screen, "Race again") | Wording. Keep it short: toasts sit over the track | short phrases |
+| same | `RACE_UI.goFlashMs`, `RACE_TEXT.go`, `RACE_TEXT.getReady` | How long "GO!" stays up after the race starts; the "GO!" text; the HUD state label shown during the countdown | 400 to 1500 ms |
+| `apps/web/src/style.css` `:root` | `--countdown-size` (120 px), `--countdown-top` (18%) | Size and height of the big 3-2-1-GO overlay. Keep it above the Racer (about 55% down) | 80 to 160 px; top 10% to 25% |
+| same | `.countdown.pop` / `@keyframes countpop` | Per-number scale-in (0.9 s). Off under reduced motion | any |
 | same | `RACE_UI.finishScreenDelayMs` | Pause between crossing the line and the finish screen opening | 0 to 2000 ms |
 | same | `RACE_UI.missedGateThrottleMs` | Minimum gap between "Missed checkpoint" toasts | 2000 to 10000 ms |
 | same | `RACE_UI.secondsPerMinute`, `hundredthsPerSecond` | Time format (m:ss.cc) | do not change |

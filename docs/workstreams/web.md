@@ -1,6 +1,6 @@
 # Web lane handoff
 
-Last updated after the Circuit Race HUD (Laps, finish screen, gates). Earlier: Three.js rebuild of `apps/web` (decisions #19, #20; ADR 0002). Read `CLAUDE.md`, `docs/decisions.md` and `docs/tuning.md` first. This lane owns `apps/web`; it never edits `packages/sim`.
+Last updated after the 3-2-1-GO countdown overlay. Before that: Circuit Race HUD (Laps, finish screen, gates). Earlier: Three.js rebuild of `apps/web` (decisions #19, #20; ADR 0002). Read `CLAUDE.md`, `docs/decisions.md` and `docs/tuning.md` first. This lane owns `apps/web`; it never edits `packages/sim`.
 
 ## Current state
 Greybox on Three.js with Circuit Race HUD: chase camera, static low-poly road, obstacle meshes, Tyre torus, camera-facing kid sprite (placeholder canvas silhouette), Stick, blob shadows, DOM HUD, touch controls, tuning panel (camera + handling sliders), dev FPS readout. `pnpm lint`, `typecheck`, `test`, `build` pass (27 tests in `apps/web`, 64 sim tests). About 8 draw calls and 8.7k triangles per frame.
@@ -30,14 +30,21 @@ Pure and frame-rate independent (closed-form critically damped springs). Positio
 
 ## Circuit Race (laps, finish, gates)
 - `Game` builds the sim with `lapCount: RACE_RULES.lapCount` (2). Per frame: `drainEventsInto` -> `RaceRecord.apply` (best Lap, total time; returns true on `raceFinished`) -> `MissedGateDetector.update` -> `ui.update(..., count, raceFinished, dt)`.
-- `race/raceRecord.ts`: `formatTime` (m:ss.cc), `currentLap`, `lapClock`, `RaceRecord`. `race/missedGate.ts`: the sim reports nothing for a skipped gate, so the web derives "Missed checkpoint" from the Tyre's arc crossing a gate other than the one owed at the start of the frame (read `nextCheckpoint` BEFORE `advance`, else a legitimate pass is flagged). Both tested.
+- `race/raceRecord.ts`: `formatTime` (m:ss.cc), `currentLap`, `lapClock`, `RaceRecord`. "Missed checkpoint" is the sim's `checkpointMissed` event, turned into a toast in `ui/feedback.ts` (the old web-side detector is deleted).
 - `ui/raceHud.ts`: top-centre strip "LAP n/N", Lap clock (shows Total after the finish), Best. `ui/finishScreen.ts`: opens `finishScreenDelayMs` after `raceFinished`; "Race again" is 64 px tall and focused (Enter works); R also restarts (`Game.reset` -> `ui.resetRace` hides it). Toasts moved below the race strip. `ui/feedback.ts`: "Checkpoint", "Lap 2!" / "Final lap!"; the last Lap's toast is skipped (finish screen replaces it).
 - `world/gateGeometry.ts`: checkpoint arches + yellow ground line; start/finish is taller with a chequered beam and chequered road strip. Merged into the same single road mesh (no extra draw call).
 - Config: `config/race.ts` (strings, timings, `GATE_LOOK`); sizes in `style.css` `:root`.
-- Gotchas: the Lap clock counts from `state.time`, which runs in Ready, so Lap 1 includes the wait before the first Push (it is the sim's `lapTime` too). In a fast Lap 2 the toasts stack when frames are stepped by hand (real-time timers).
+- Gotchas: the Lap clock reads the sim's `state.time`, which starts at GO (the countdown holds it at 0). In a fast Lap 2 the toasts stack when frames are stepped by hand (real-time timers).
+
+## Countdown (3-2-1-GO)
+- `race/countdownText.ts` (pure, tested): phase + `countdownRemaining` + go-flash flag -> "3"/"2"/"1"/"GO!"/null. `ui/countdownOverlay.ts` drives it each frame; `raceStarted` starts a `RACE_UI.goFlashMs` real-time flash. `reset()` (R / Race again) clears it and the phase shows "3" again at once. Pop animation is CSS (`.countdown.pop`), off under reduced motion; the overlay sits at 18% from top, above the Racer.
+- HUD state pill reads "Get ready" while `racer === "Ready"` (only during the countdown); the action buttons get class `idle` (dimmed) in Countdown. The old "tap PUSH to go" hint is gone.
+- `race/playerRacer.ts`: `playerRacer(sim)` is the single place that picks the player's Racer (today `sim.state`); `Game` passes its result to the racer view, camera target and HUD. Race-wide fields (`phase`, `countdownRemaining`, `time`) still come from `sim.state`. Switch this one function when the sim gets several Racers.
+- Not done: tick / Go sounds (no audio yet).
+- Screenshot tip: dev hook only exists under `pnpm dev`; stub `window.setTimeout` to freeze real-time flashes/toasts when stepping frames by hand.
 
 ## Keyboard bindings and the "Boost fires by itself" report
-Cause (reproduced in the browser): not a bug. Boost is hold-to-use on W / ArrowUp / B, and PC players hold W / ArrowUp as "go faster", so any held W/Up boosts whenever the meter has charge (the sim only boosts while `boost` is held; with no key held it never did; blur clears held keys; touchBoost is only set by the BOOST button's hold). All bindings now live in `config/keyBindings.ts` (`KEY_BINDINGS`); `input.ts` reads only that table. Test: no key is bound twice, and no non-Boost key ever reports Boost. Layout chosen by the user: Push = W / Up (tap, manual mode only; ignored in Auto), Boost = Space (hold), Correct = Shift / Down / S. Change by editing `KEY_BINDINGS` (also the help overlay text in `ui/helpOverlay.ts`, the HUD Ready text and the README controls table).
+Cause (reproduced in the browser): not a bug. Boost is hold-to-use on W / ArrowUp / B, and PC players hold W / ArrowUp as "go faster", so any held W/Up boosts whenever the meter has charge (the sim only boosts while `boost` is held; with no key held it never did; blur clears held keys; touchBoost is only set by the BOOST button's hold). All bindings now live in `config/keyBindings.ts` (`KEY_BINDINGS`); `input.ts` reads only that table. Test: no key is bound twice, and no non-Boost key ever reports Boost. Layout chosen by the user: Push = W / Up (tap, manual mode only; ignored in Auto), Boost = Space (hold), Correct = Shift / Down / S. Change by editing `KEY_BINDINGS` (also the help overlay text in `ui/helpOverlay.ts`, and the README controls table).
 
 ## Frame-rate setting
 Player setting (not the dev tuning panel): Max (default, every rAF), 60, 30. Options in `config/frameRate.ts`, saved in `settings.ts` (`frameRate`), toolbar group next to Push. Rendering is never locked; a cap only skips rAF callbacks. Auto Push is the default; old saves without `frameRate` get Max. The FPS readout shows the drawn rate, so it reads about 30 at the 30 cap.

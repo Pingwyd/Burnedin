@@ -6,7 +6,7 @@ import { GameRenderer } from "./engine/gameRenderer";
 import { createCamera, createScene } from "./engine/createScene";
 import { InputState } from "./input";
 import { createPlaceholderSprite } from "./racer/characterSprite";
-import { MissedGateDetector } from "./race/missedGate";
+import { playerRacer } from "./race/playerRacer";
 import { RaceRecord } from "./race/raceRecord";
 import { createPose, interpolatePose } from "./racer/pose";
 import { RacerView } from "./racer/racerView";
@@ -20,7 +20,6 @@ export class Game {
   readonly lapCount = RACE_RULES.lapCount;
   readonly sim = new Sim({ track: createGreyboxTrack(), profile: this.settings.profile, lapCount: this.lapCount });
   private readonly record = new RaceRecord();
-  private readonly missedGate = new MissedGateDetector(this.sim.track, RACE_RULES.maxProgressStep);
   /** Reused every frame: the sim copies this frame's events in; `eventCount` says how many are fresh. */
   private readonly events: SimEvent[] = [];
   readonly input = new InputState();
@@ -63,7 +62,6 @@ export class Game {
   reset(): void {
     this.sim.reset();
     this.record.reset();
-    this.missedGate.reset();
     this.ui.resetRace();
     interpolatePose(this.sim, this.pose);
     this.fillTarget();
@@ -73,12 +71,9 @@ export class Game {
   /** One frame. In the browser the loop calls it; tests and screenshots can call it by hand. */
   frame(frameSeconds: number): void {
     const { sim, pose, chaseOut } = this;
-    // The gate the Racer owed at the start of this frame: a gate passed during it is not a missed one.
-    const expectedGate = sim.state.race.nextCheckpoint;
     sim.advance(frameSeconds, this.input.read(this.settings.autoPush));
     const eventCount = sim.drainEventsInto(this.events);
     const raceFinished = this.record.apply(this.events, eventCount);
-    if (this.missedGate.update(sim.state.progress.s, expectedGate) && sim.state.racer !== "Finished") this.ui.warnMissedGate();
 
     interpolatePose(sim, pose);
     this.fillTarget();
@@ -91,9 +86,10 @@ export class Game {
       this.camera.updateProjectionMatrix();
     }
 
-    this.racer.update(pose, sim.state, frameSeconds, chaseOut.x, chaseOut.z);
+    const mine = playerRacer(sim);
+    this.racer.update(pose, mine, frameSeconds, chaseOut.x, chaseOut.z);
     this.gameRenderer.render(this.scene);
-    this.ui.update(sim.state, sim.profile, this.events, eventCount, raceFinished, frameSeconds);
+    this.ui.update(mine, sim.profile, this.events, eventCount, raceFinished, frameSeconds);
   }
 
   private fillTarget(): void {
@@ -102,8 +98,9 @@ export class Game {
     target.x = (pose.kidX + pose.tyreX) / 2;
     target.z = (pose.kidZ + pose.tyreZ) / 2;
     target.heading = pose.tyreHeading;
-    target.speed = sim.state.tyre.speed;
-    target.boosting = sim.state.racer === "Boost";
+    const mine = playerRacer(sim);
+    target.speed = mine.tyre.speed;
+    target.boosting = mine.racer === "Boost";
   }
 
   private activeTuning(): CameraTuning {

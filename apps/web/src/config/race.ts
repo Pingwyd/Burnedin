@@ -8,6 +8,8 @@ export const RACE_TEXT = {
   nextLap: (lap: number): string => `Lap ${lap}!`,
   finalLap: "Final lap!",
   missedGate: "Missed checkpoint: go back",
+  go: "GO!",
+  getReady: "Get ready",
   finishTitle: "Finished!",
   totalLabel: "Total time",
   bestLapLabel: "Best lap",
@@ -23,6 +25,8 @@ export const RACE_UI = {
   hundredthsPerSecond: 100,
   /** Missed-checkpoint toast is shown at most once per this many ms. */
   missedGateThrottleMs: 4000,
+  /** How long "GO!" stays on screen after the race starts. */
+  goFlashMs: 800,
 } as const;
 
 /** Checkpoint gates and the start/finish line in the world. Metres and hex colours. */
