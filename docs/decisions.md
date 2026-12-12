@@ -52,3 +52,11 @@ Settled decisions for Burnedin, newest round last. The full spec is [design/mast
 30. **AI skill:** the 3 AI Racers are easy, medium and tough; no difficulty menu yet.
 31. **Catch-up (rubber banding):** an AI Racer may ease off slightly when far ahead of the player; it never exceeds its own normal limits when behind.
 32. **AI look for now:** the placeholder figure in different shirt and Tyre colours, with roster names (Chuka, Zara, Amara) shown above them.
+
+## Round 7 — 12 Dec 2026 (after first race against AI: player won 1:18.43; Amara 1:27.95, Zara 1:30.60, Chuka 1:47.47; best lap 0:38.70; A16 still 60 fps)
+
+33. **AI mistakes come from the same rules as the player's.** Nothing is scripted. AI Racers sometimes Boost into a corner, correct a Wobble late or miss the correction, and the normal Wobble and Lost Tyre rules play out from there. Each AI Racer's seed makes this vary from race to race.
+34. **Target Lost Tyre rate per AI Racer per 2-Lap race:** easy (Chuka) about 1 race in 2, medium (Zara) about 1 race in 4, tough (Amara) about 1 race in 8. These are tunable.
+35. **Skill means speed and risk together.** A tougher AI Boosts more, brakes later for corners and holds a tighter line. More speed means more risk, as for the player (#8).
+36. **Difficulty targets:** tough beats a good player about half the time, medium finishes close behind a good player, and easy can be beaten by a new player. The AI gets this only by using the player's own tools better, never with a speed boost when behind (#31).
+37. **Calibration point:** a good player's 2-Lap time on the current test Track is about 1:18 (best lap about 0:38.7). Tough should average about 1:18 and medium about 1:21–1:24.
