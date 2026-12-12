@@ -4,13 +4,13 @@ import { keepTyreOnRoad } from "./collision";
 import { keepKidInWorld, kidSpot } from "./kid";
 import { setRacer } from "./racerState";
 import { queryTrack } from "./track";
-import type { SimContext } from "./context";
+import { emit, type RacerContext } from "./context";
 
 const { dt } = SIM_CONSTANTS;
 const R = SIM_RULES;
 
 /** Lost Tyre: the Tyre lies down and rolls to a stop, the kid runs out of momentum, then Recovering starts. */
-export function updateLostTyre(ctx: SimContext): void {
+export function updateLostTyre(ctx: RacerContext): void {
   const { state: s } = ctx;
   const t = s.tyre;
   const k = s.kid;
@@ -36,7 +36,7 @@ export function updateLostTyre(ctx: SimContext): void {
 }
 
 /** Recovering: the kid runs to the Tyre, grabs it, stands it up and sets it rolling. */
-export function updateRecovering(ctx: SimContext): void {
+export function updateRecovering(ctx: RacerContext): void {
   const { state: s, profile: p, track } = ctx;
   const t = s.tyre;
   const k = s.kid;
@@ -77,7 +77,7 @@ export function updateRecovering(ctx: SimContext): void {
 }
 
 /** The Tyre is upright again: set it rolling along the track and hand control back. */
-function restart(ctx: SimContext, tangent: { x: number; y: number }): void {
+function restart(ctx: RacerContext, tangent: { x: number; y: number }): void {
   const { state: s, profile: p } = ctx;
   const t = s.tyre;
   const k = s.kid;
@@ -98,6 +98,6 @@ function restart(ctx: SimContext, tangent: { x: number; y: number }): void {
   s.cornerTime = 0;
   s.cornerDirty = false;
   s.grabbed = false;
-  ctx.events.push({ type: "recovered" });
+  emit(ctx, { type: "recovered" });
   setRacer(ctx, "Rolling");
 }

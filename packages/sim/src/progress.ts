@@ -1,8 +1,8 @@
 import { queryTrack } from "./track";
-import type { SimContext } from "./context";
+import type { RacerContext } from "./context";
 
 /** Track progress (arc length, lateral offset) and distance driven, from the Tyre's position. */
-export function updateProgress(ctx: SimContext): void {
+export function updateProgress(ctx: RacerContext): void {
   const { state: s, track } = ctx;
   const q = queryTrack(track, s.tyre.x, s.tyre.y, s.trackIndex);
   s.trackIndex = q.index;

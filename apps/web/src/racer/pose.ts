@@ -21,7 +21,7 @@ function lerpAngle(from: number, to: number, t: number): number {
 
 /** Blend the previous and latest sim step by `sim.alpha`. Writes into `out` (no allocation). */
 export function interpolatePose(sim: Sim, out: Pose): Pose {
-  const { prev, state, alpha } = sim;
+  const { prev, player: state, alpha } = sim;
   const t = Math.min(1, Math.max(0, alpha));
   out.kidX = prev.kidX + (state.kid.x - prev.kidX) * t;
   out.kidZ = prev.kidY + (state.kid.y - prev.kidY) * t;

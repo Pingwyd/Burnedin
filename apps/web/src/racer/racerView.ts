@@ -1,4 +1,4 @@
-import type { SimState } from "@burnedin/sim";
+import type { PlayerRacer } from "../race/playerRacer";
 import { Group, Vector3 } from "three";
 import { SHADOW_LOOK, STICK_LOOK } from "../config/racer";
 import { createBlobShadow, placeBlobShadow } from "./blobShadow";
@@ -27,7 +27,7 @@ export class RacerView {
     this.object.add(this.kid.object, this.tyre.object, this.stick.object, this.kidShadow, this.tyreShadow);
   }
 
-  update(pose: Pose, state: SimState, frameSeconds: number, cameraX: number, cameraZ: number): void {
+  update(pose: Pose, state: PlayerRacer, frameSeconds: number, cameraX: number, cameraZ: number): void {
     const { kid, tyre } = state;
     const animation: KidAnimation = kid.speed > IDLE_SPEED ? "run" : "idle";
     this.kid.update(pose.kidX, pose.kidZ, pose.kidHeading, kid.speed, animation, state.time, frameSeconds, cameraX, cameraZ);

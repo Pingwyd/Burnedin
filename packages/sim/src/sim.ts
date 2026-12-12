@@ -1,8 +1,9 @@
 import { DEFAULT_PROFILE, RACE_RULES, SIM_CONSTANTS, type StatProfile } from "./config";
 import { clamp } from "./math";
 import { sampleTrack, type Track } from "./track";
-import type { ObstacleStatus, SimEvent, SimInput, SimState } from "./types";
-import type { SimContext } from "./context";
+import type { ObstacleStatus, RacerSim, SimEvent, SimInput, SimState } from "./types";
+import { NEUTRAL_INPUT } from "./types";
+import type { RacerContext } from "./context";
 import { updateBoost, updateCorners } from "./boostMeter";
 import { collideObstacles, collideWalls } from "./collision";
 import { updateFinished } from "./finish";
@@ -19,7 +20,10 @@ const { dt } = SIM_CONSTANTS;
 
 export interface SimOptions {
   track: Track;
+  /** Profile of Racer 0 (and of every Racer when `profiles` is not given). Defaults to DEFAULT_PROFILE. */
   profile?: StatProfile;
+  /** One profile per Racer; its length is the number of Racers. Index 0 is the player. */
+  profiles?: StatProfile[];
   /** Laps before the race is Finished. Defaults to RACE_RULES.lapCount. */
   lapCount?: number;
   /** Seconds of 3-2-1 before Go. Defaults to RACE_RULES.countdownSeconds; 0 starts at once. */
@@ -40,50 +44,92 @@ export interface PrevPose {
 /**
  * The fixed-step simulation. This class only decides the order of a step, keeps
  * the time accumulator and the event queue; every rule lives in its own module.
+ * It runs one or more Racers; index 0 is the player.
  */
 export class Sim {
   readonly track: Track;
-  /** Pose at the previous tick, for render interpolation. */
-  prev: PrevPose;
+  /** Pose of every Racer at the previous tick, for render interpolation. */
+  readonly prevPoses: PrevPose[];
   /** Render interpolation factor 0..1 after advance(). */
   alpha = 0;
-  private readonly ctx: SimContext;
+  private state_: SimState;
+  private readonly contexts: RacerContext[];
+  private readonly events: SimEvent[] = [];
+  private readonly lapCount: number;
+  private readonly countdownSeconds: number;
   private accumulator = 0;
+  /** Sanitised inputs, one per Racer, reused every step. */
+  private readonly inputs: SimInput[];
 
   constructor(opts: SimOptions) {
     this.track = opts.track;
-    this.ctx = { track: opts.track, lapCount: opts.lapCount ?? RACE_RULES.lapCount, countdownSeconds: opts.countdown ?? RACE_RULES.countdownSeconds, profile: opts.profile ?? { ...DEFAULT_PROFILE }, state: undefined as unknown as SimState, events: [] };
-    this.ctx.state = initialState(opts.track, this.ctx.countdownSeconds);
-    this.prev = this.capturePrev();
+    this.lapCount = opts.lapCount ?? RACE_RULES.lapCount;
+    this.countdownSeconds = opts.countdown ?? RACE_RULES.countdownSeconds;
+    const profiles = opts.profiles ?? [opts.profile ?? { ...DEFAULT_PROFILE }];
+    if (profiles.length === 0) throw new Error("A Sim needs at least one Racer");
+    this.state_ = initialState(opts.track, profiles.length, this.countdownSeconds);
+    this.contexts = profiles.map((profile, index) => ({
+      track: opts.track,
+      lapCount: this.lapCount,
+      index,
+      profile,
+      state: this.state_.racers[index]!,
+      clock: this.state_,
+      events: this.events,
+    }));
+    this.prevPoses = profiles.map(() => emptyPose());
+    this.inputs = profiles.map(() => ({ ...NEUTRAL_INPUT }));
+    this.capturePrev();
   }
 
-  /** The Racer's stat profile. Replaceable so the tuning panel can change it live. */
+  /** Number of Racers. */
+  get racerCount(): number {
+    return this.contexts.length;
+  }
+
+  /** The player's Racer state (index 0). */
+  get player(): RacerSim {
+    return this.state_.racers[0]!;
+  }
+
+  /** The player's stat profile. Replaceable so the tuning panel can change it live. */
   get profile(): StatProfile {
-    return this.ctx.profile;
+    return this.contexts[0]!.profile;
   }
   set profile(p: StatProfile) {
-    this.ctx.profile = p;
+    this.contexts[0]!.profile = p;
+  }
+
+  /** Stat profile of Racer `index`. */
+  profileOf(index: number): StatProfile {
+    return this.contexts[index]!.profile;
   }
 
   get state(): SimState {
-    return this.ctx.state;
+    return this.state_;
   }
-  set state(s: SimState) {
-    this.ctx.state = s;
+
+  /** Pose of the player at the previous tick. */
+  get prev(): PrevPose {
+    return this.prevPoses[0]!;
   }
 
   reset(): void {
-    this.ctx.state = initialState(this.track, this.ctx.countdownSeconds);
-    this.prev = this.capturePrev();
+    this.state_ = initialState(this.track, this.contexts.length, this.countdownSeconds);
+    this.contexts.forEach((ctx, i) => {
+      ctx.state = this.state_.racers[i]!;
+      ctx.clock = this.state_;
+    });
+    this.capturePrev();
     this.accumulator = 0;
     this.alpha = 0;
-    this.ctx.events = [];
+    this.events.length = 0;
   }
 
   drainEvents(): SimEvent[] {
-    const e = this.ctx.events;
-    this.ctx.events = [];
-    return e;
+    const out = this.events.slice();
+    this.events.length = 0;
+    return out;
   }
 
   /**
@@ -92,7 +138,7 @@ export class Sim {
    * and allocate nothing. Entries past the returned count are stale: ignore them.
    */
   drainEventsInto(out: SimEvent[]): number {
-    const events = this.ctx.events;
+    const events = this.events;
     const n = events.length;
     for (let i = 0; i < n; i++) out[i] = events[i]!;
     events.length = 0;
@@ -102,9 +148,9 @@ export class Sim {
   /**
    * Feed a frame's worth of time and the current input. Runs as many fixed steps
    * as fit. Deterministic in the input sequence per step; the frame split only
-   * decides how many steps run.
+   * decides how many steps run. One input is for the player; an array is one per Racer.
    */
-  advance(frameSeconds: number, input: SimInput): number {
+  advance(frameSeconds: number, input: SimInput | readonly SimInput[]): number {
     this.accumulator += clamp(frameSeconds, 0, SIM_CONSTANTS.maxFrameSeconds);
     let steps = 0;
     while (this.accumulator >= dt && steps < SIM_CONSTANTS.maxStepsPerAdvance) {
@@ -117,101 +163,137 @@ export class Sim {
     return steps;
   }
 
-  private capturePrev(): PrevPose {
-    const { kid, tyre } = this.ctx.state;
-    return { kidX: kid.x, kidY: kid.y, kidHeading: kid.heading, tyreX: tyre.x, tyreY: tyre.y, tyreHeading: tyre.heading, tilt: tyre.tilt };
+  private capturePrev(): void {
+    const racers = this.state_.racers;
+    for (let i = 0; i < racers.length; i++) {
+      const { kid, tyre } = racers[i]!;
+      const p = this.prevPoses[i];
+      if (!p) continue;
+      p.kidX = kid.x;
+      p.kidY = kid.y;
+      p.kidHeading = kid.heading;
+      p.tyreX = tyre.x;
+      p.tyreY = tyre.y;
+      p.tyreHeading = tyre.heading;
+      p.tilt = tyre.tilt;
+    }
   }
 
-  /** One fixed step. */
-  step(rawInput: SimInput): void {
-    const ctx = this.ctx;
-    const s = ctx.state;
-    const input: SimInput = {
-      steer: clamp(Number.isFinite(rawInput.steer) ? rawInput.steer : 0, -1, 1),
-      push: rawInput.push,
-      boost: rawInput.boost,
-      correct: rawInput.correct,
-      autoPush: rawInput.autoPush,
-    };
-    this.prev = this.capturePrev();
+  /**
+   * One fixed step. Pass one input for a single Racer, or one per Racer (a
+   * missing entry is neutral).
+   */
+  step(rawInputs: SimInput | readonly SimInput[]): void {
+    const s = this.state_;
+    const given = Array.isArray(rawInputs) ? (rawInputs as readonly SimInput[]) : [rawInputs as SimInput];
+    this.capturePrev();
     s.tick++;
     // Keeping the held flags current means a button held through the countdown is not a press at Go.
-    const pushPressed = input.push && !s.prevPushHeld;
-    const correctPressed = input.correct && !s.prevCorrectHeld;
-    s.prevPushHeld = input.push;
-    s.prevCorrectHeld = input.correct;
+    const pushPressed: boolean[] = this.pressed.push;
+    const correctPressed: boolean[] = this.pressed.correct;
+    for (let i = 0; i < this.contexts.length; i++) {
+      const raw = given[i] ?? NEUTRAL_INPUT;
+      const input = this.inputs[i]!;
+      input.steer = clamp(Number.isFinite(raw.steer) ? raw.steer : 0, -1, 1);
+      input.push = raw.push;
+      input.boost = raw.boost;
+      input.correct = raw.correct;
+      input.autoPush = raw.autoPush;
+      const r = s.racers[i]!;
+      pushPressed[i] = input.push && !r.prevPushHeld;
+      correctPressed[i] = input.correct && !r.prevCorrectHeld;
+      r.prevPushHeld = input.push;
+      r.prevCorrectHeld = input.correct;
+    }
 
     if (s.phase === "Countdown") {
       this.stepCountdown();
       return;
     }
     s.time += dt;
-    s.stateTime += dt;
-    if (s.racer === "Ready") this.startRace(); // only with no countdown: Go on the first step
+    for (const r of s.racers) r.stateTime += dt;
+    if (s.racers[0]!.racer === "Ready") this.startRace(); // only with no countdown: Go on the first step
 
-    if (s.racer === "Finished") updateFinished(ctx);
-    else if (s.racer === "LostTyre") updateLostTyre(ctx);
-    else if (s.racer === "Recovering") updateRecovering(ctx);
-    else this.stepAttached(input, pushPressed, correctPressed);
-
-    updateProgress(ctx);
-    updateLaps(ctx);
+    for (let i = 0; i < this.contexts.length; i++) {
+      const ctx = this.contexts[i]!;
+      const r = ctx.state;
+      if (r.racer === "Finished") updateFinished(ctx);
+      else if (r.racer === "LostTyre") updateLostTyre(ctx);
+      else if (r.racer === "Recovering") updateRecovering(ctx);
+      else stepAttached(ctx, this.inputs[i]!, pushPressed[i]!, correctPressed[i]!);
+      updateProgress(ctx);
+      updateLaps(ctx);
+    }
   }
+
+  private readonly pressed = { push: [] as boolean[], correct: [] as boolean[] };
 
   /** One countdown step: tick events on whole seconds, then Go. Time stays 0 so the timers start at Go. */
   private stepCountdown(): void {
-    const ctx = this.ctx;
-    const s = ctx.state;
-    const goTick = countdownSteps(ctx.countdownSeconds);
+    const s = this.state_;
+    const goTick = countdownSteps(this.countdownSeconds);
     const stepsLeftBefore = goTick - (s.tick - 1);
-    if (stepsLeftBefore % stepsPerSecond() === 0) ctx.events.push({ type: "countdownTick", count: stepsLeftBefore / stepsPerSecond() });
+    if (stepsLeftBefore % stepsPerSecond() === 0) this.events.push({ type: "countdownTick", count: stepsLeftBefore / stepsPerSecond() });
     s.countdownRemaining = Math.max(0, (goTick - s.tick) * dt);
     if (s.tick >= goTick) this.startRace();
   }
 
   /** Go: every Racer leaves Ready from the same baseline and the timers start. */
   private startRace(): void {
-    const ctx = this.ctx;
-    ctx.state.phase = "Racing";
-    ctx.state.countdownRemaining = 0;
-    ctx.state.race.lapStartTime = ctx.state.time;
-    ctx.events.push({ type: "raceStarted" });
-    setRacer(ctx, "Rolling");
+    const s = this.state_;
+    s.phase = "Racing";
+    s.countdownRemaining = 0;
+    this.events.push({ type: "raceStarted" });
+    for (const ctx of this.contexts) {
+      ctx.state.race.lapStartTime = s.time;
+      setRacer(ctx, "Rolling");
+    }
   }
+}
 
-  /** Rolling, Wobble, Boost or Collision: the Tyre is attached and the player is driving. */
-  private stepAttached(input: SimInput, pushPressed: boolean, correctPressed: boolean): void {
-    const ctx = this.ctx;
-    const { state: s, profile: p } = ctx;
+/** Rolling, Wobble, Boost or Collision: the Tyre is attached and the Racer is driving. */
+function stepAttached(ctx: RacerContext, input: SimInput, pushPressed: boolean, correctPressed: boolean): void {
+  const { state: s, profile: p } = ctx;
 
-    slewSteer(ctx, input.steer);
-    updateBoost(ctx, input.boost);
-    const cap = p.topSpeed * (s.boosting ? p.boostSpeedMult : 1);
-    updatePush(ctx, input, pushPressed, cap);
-    updateSpeed(ctx, cap);
-    const rate = turnRate(ctx);
-    const drift = updateWobble(ctx, correctPressed);
-    moveTyre(ctx, rate + drift);
+  slewSteer(ctx, input.steer);
+  updateBoost(ctx, input.boost);
+  const cap = p.topSpeed * (s.boosting ? p.boostSpeedMult : 1);
+  updatePush(ctx, input, pushPressed, cap);
+  updateSpeed(ctx, cap);
+  const rate = turnRate(ctx);
+  const drift = updateWobble(ctx, correctPressed);
+  moveTyre(ctx, rate + drift);
 
-    collideWalls(ctx);
-    collideObstacles(ctx);
-    followWithKid(ctx);
-    updateCorners(ctx);
-    transitionAttached(ctx);
-  }
+  collideWalls(ctx);
+  collideObstacles(ctx);
+  followWithKid(ctx);
+  updateCorners(ctx);
+  transitionAttached(ctx);
 }
 
 const stepsPerSecond = (): number => Math.round(1 / dt);
 const countdownSteps = (seconds: number): number => Math.round(seconds * stepsPerSecond());
 
-function initialState(track: Track, countdownSeconds: number): SimState {
-  const start = sampleTrack(track, track.startArc);
-  const heading = Math.atan2(start.tangent.y, start.tangent.x);
+function emptyPose(): PrevPose {
+  return { kidX: 0, kidY: 0, kidHeading: 0, tyreX: 0, tyreY: 0, tyreHeading: 0, tilt: 0 };
+}
+
+function initialState(track: Track, racerCount: number, countdownSeconds: number): SimState {
+  const racers: RacerSim[] = [];
+  for (let i = 0; i < racerCount; i++) racers.push(initialRacer(track));
   return {
     tick: 0,
     phase: countdownSteps(countdownSeconds) > 0 ? "Countdown" : "Racing",
     countdownRemaining: countdownSteps(countdownSeconds) * dt,
     time: 0,
+    racers,
+  };
+}
+
+function initialRacer(track: Track): RacerSim {
+  const start = sampleTrack(track, track.startArc);
+  const heading = Math.atan2(start.tangent.y, start.tangent.x);
+  return {
     racer: "Ready",
     stateTime: 0,
     kid: { ...kidSpot(start.x, start.y, heading), heading, speed: 0 },

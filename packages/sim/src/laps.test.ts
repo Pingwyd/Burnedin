@@ -7,14 +7,14 @@ function makeSim(lapCount?: number): Sim {
   const track = createGreyboxTrack();
   track.obstacles.length = 0;
   const sim = new Sim({ countdown: 0, track, lapCount });
-  sim.state.racer = "Rolling";
+  sim.player.racer = "Rolling";
   return sim;
 }
 
 /** Put the Tyre on the centreline at arc `s`, facing along the track, then run one step. */
 function placeAndStep(sim: Sim, s: number, events: SimEvent[]): void {
   const at = sampleTrack(sim.track, s);
-  const t = sim.state.tyre;
+  const t = sim.player.tyre;
   t.x = at.x;
   t.y = at.y;
   t.heading = Math.atan2(at.tangent.y, at.tangent.x);
@@ -59,12 +59,12 @@ describe("Laps", () => {
     drive(sim, start, L - 2, events); // just short of the line
     const checkpoints = events.filter((e) => e.type === "checkpointPassed");
     expect(checkpoints.map((e) => (e as { index: number }).index)).toEqual([0, 1, 2]);
-    expect(sim.state.race.lap).toBe(0);
+    expect(sim.player.race.lap).toBe(0);
     drive(sim, start + L - 2, 4, events);
-    expect(sim.state.race.lap).toBe(1);
+    expect(sim.player.race.lap).toBe(1);
     expect(events.filter((e) => e.type === "lapCompleted")).toHaveLength(1);
-    expect(sim.state.racer).toBe("Rolling");
-    expect(sim.state.race.nextCheckpoint).toBe(0);
+    expect(sim.player.racer).toBe("Rolling");
+    expect(sim.player.race.nextCheckpoint).toBe(0);
   });
 
   it("does not count a Lap from crossing the start line alone", () => {
@@ -76,7 +76,7 @@ describe("Laps", () => {
       walk(sim, start + 3, start - 3, events);
       walk(sim, start - 3, start + 3, events);
     }
-    expect(sim.state.race.lap).toBe(0);
+    expect(sim.player.race.lap).toBe(0);
     expect(types(events)).not.toContain("lapCompleted");
   });
 
@@ -90,11 +90,11 @@ describe("Laps", () => {
     // Jump past Checkpoint 1 in one go (a shortcut), then carry on round to the line.
     placeAndStep(sim, second! + 3, events);
     drive(sim, second! + 3, start + L + 6 - (second! + 3), events);
-    expect(sim.state.race.lap).toBe(0);
+    expect(sim.player.race.lap).toBe(0);
     expect(types(events)).not.toContain("lapCompleted");
     expect(events.filter((e) => e.type === "checkpointPassed")).toHaveLength(1);
     // The missed Checkpoint is still the next one to pass.
-    expect(sim.state.race.nextCheckpoint).toBe(1);
+    expect(sim.player.race.nextCheckpoint).toBe(1);
   });
 
   it("race progress does not gain from a shortcut", () => {
@@ -102,12 +102,12 @@ describe("Laps", () => {
     const events: SimEvent[] = [];
     const [first, second] = sim.track.checkpoints;
     drive(sim, sim.track.startArc, first! + 1 - sim.track.startArc, events);
-    const before = sim.state.race.progress;
+    const before = sim.player.race.progress;
     placeAndStep(sim, second! + 20, events); // jumped well past Checkpoint 1
-    expect(sim.state.race.progress).toBeLessThanOrEqual(
+    expect(sim.player.race.progress).toBeLessThanOrEqual(
       (second! - sim.track.startArc) / sim.track.length + 1e-9,
     );
-    expect(sim.state.race.progress).toBeGreaterThanOrEqual(before - 1e-9);
+    expect(sim.player.race.progress).toBeGreaterThanOrEqual(before - 1e-9);
   });
 
   it("does not count driving backwards over Checkpoints or the line", () => {
@@ -118,7 +118,7 @@ describe("Laps", () => {
     // Back over the line from just behind the start, all the way round the wrong way.
     walk(sim, start, start - 2, events);
     walk(sim, start - 2 + L, start - L + 2 + L, events);
-    expect(sim.state.race.lap).toBe(0);
+    expect(sim.player.race.lap).toBe(0);
     expect(types(events)).not.toContain("lapCompleted");
     expect(types(events)).not.toContain("checkpointPassed");
   });
@@ -138,12 +138,12 @@ describe("Laps", () => {
     const events: SimEvent[] = [];
     const L = sim.track.length;
     const start = sim.track.startArc;
-    expect(sim.state.race.progress).toBeCloseTo(0, 6);
+    expect(sim.player.race.progress).toBeCloseTo(0, 6);
     drive(sim, start, L * 0.1, events);
-    expect(sim.state.race.progress).toBeCloseTo(0.1, 2);
+    expect(sim.player.race.progress).toBeCloseTo(0.1, 2);
     drive(sim, start + L * 0.1, L * 0.95, events); // round the line into Lap 2
-    expect(sim.state.race.lap).toBe(1);
-    expect(sim.state.race.progress).toBeCloseTo(1.05, 2);
+    expect(sim.player.race.lap).toBe(1);
+    expect(sim.player.race.progress).toBeCloseTo(1.05, 2);
   });
 
   it("finishes after the configured number of Laps and stops driving", () => {
@@ -155,29 +155,29 @@ describe("Laps", () => {
     drive(sim, start, L * 2 + 4, events);
     expect(types(events).filter((t) => t === "lapCompleted")).toHaveLength(2);
     expect(types(events).filter((t) => t === "raceFinished")).toHaveLength(1);
-    expect(sim.state.racer).toBe("Finished");
-    expect(sim.state.race.finishTime).not.toBeNull();
-    expect(sim.state.race.progress).toBe(2);
+    expect(sim.player.racer).toBe("Finished");
+    expect(sim.player.race.finishTime).not.toBeNull();
+    expect(sim.player.race.progress).toBe(2);
     const fin = events.find((e) => e.type === "raceFinished");
-    expect(fin).toMatchObject({ type: "raceFinished", time: sim.state.race.finishTime });
+    expect(fin).toMatchObject({ type: "raceFinished", time: sim.player.race.finishTime });
   });
 
   it("honours a custom Lap count", () => {
     const sim = makeSim(1);
     const events: SimEvent[] = [];
     drive(sim, sim.track.startArc, sim.track.length + 4, events);
-    expect(sim.state.racer).toBe("Finished");
+    expect(sim.player.racer).toBe("Finished");
   });
 
   it("a finished Racer coasts to a stop on the road", () => {
     const sim = makeSim(1);
     const events: SimEvent[] = [];
     drive(sim, sim.track.startArc, sim.track.length + 4, events);
-    sim.state.tyre.speed = 9;
+    sim.player.tyre.speed = 9;
     for (let n = 0; n < 60 * 10; n++) sim.step({ ...NEUTRAL_INPUT, steer: 1 });
-    expect(sim.state.tyre.speed).toBe(0);
-    expect(Math.abs(sim.state.progress.lateral)).toBeLessThanOrEqual(sim.track.halfWidth);
-    expect(sim.state.racer).toBe("Finished");
+    expect(sim.player.tyre.speed).toBe(0);
+    expect(Math.abs(sim.player.progress.lateral)).toBeLessThanOrEqual(sim.track.halfWidth);
+    expect(sim.player.racer).toBe("Finished");
   });
 
   it("is deterministic", () => {
@@ -205,7 +205,7 @@ describe("missed Checkpoint event", () => {
     const [, second] = sim.track.checkpoints;
     placeAndStep(sim, second! - 1, events);
     placeAndStep(sim, second! + 1, events); // crosses Checkpoint 1 while Checkpoint 0 is owed
-    expect(missed(events)).toEqual([{ type: "checkpointMissed", index: 0, lap: 0 }]);
+    expect(missed(events)).toEqual([{ type: "checkpointMissed", index: 0, lap: 0, racer: 0 }]);
     placeAndStep(sim, second! + 1.2, events);
     expect(missed(events)).toHaveLength(1);
   });
@@ -217,7 +217,7 @@ describe("missed Checkpoint event", () => {
     walk(sim, sim.track.startArc, first! + 1, events); // Checkpoint 0 passed, Checkpoint 1 owed
     placeAndStep(sim, sim.track.startArc - 1 + sim.track.length, events);
     placeAndStep(sim, sim.track.startArc + 1 + sim.track.length, events);
-    expect(missed(events)).toEqual([{ type: "checkpointMissed", index: 1, lap: 0 }]);
+    expect(missed(events)).toEqual([{ type: "checkpointMissed", index: 1, lap: 0, racer: 0 }]);
   });
 
   it("does not fire on a legal pass, a full Lap or the line", () => {
@@ -225,7 +225,7 @@ describe("missed Checkpoint event", () => {
     const events: SimEvent[] = [];
     drive(sim, sim.track.startArc, sim.track.length + 4, events);
     expect(missed(events)).toHaveLength(0);
-    expect(sim.state.race.lap).toBe(1);
+    expect(sim.player.race.lap).toBe(1);
   });
 
   it("does not fire when reversing over Checkpoints or the line", () => {

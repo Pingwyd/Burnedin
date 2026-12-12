@@ -3,7 +3,7 @@ import { approach, closestOnSegment, clamp, wrapAngle } from "./math";
 import { gainMeter, stopBoost } from "./boostMeter";
 import { loseTyre, setRacer } from "./racerState";
 import { queryTrack, type Obstacle, type TrackQuery } from "./track";
-import type { SimContext } from "./context";
+import { emit, type RacerContext } from "./context";
 
 const { tyreRadius, kidRadius } = SIM_CONSTANTS;
 const { dt } = SIM_CONSTANTS;
@@ -24,7 +24,7 @@ function pushBackFromWall(body: { x: number; y: number }, q: TrackQuery, over: n
 }
 
 /** How far (m) a body of `radius` at lateral offset `lateral` is past the road edge; <= 0 when inside. */
-function wallOvershoot(ctx: SimContext, lateral: number, radius: number): number {
+function wallOvershoot(ctx: RacerContext, lateral: number, radius: number): number {
   return Math.abs(lateral) - (ctx.track.halfWidth - radius);
 }
 
@@ -33,7 +33,7 @@ function wallOvershoot(ctx: SimContext, lateral: number, radius: number): number
  * and speed bumps are stepped over. Returns what it touched, or null. Never a hit:
  * the caller turns contact into a scrape.
  */
-export function collideKid(ctx: SimContext): "wall" | "stone" | null {
+export function collideKid(ctx: RacerContext): "wall" | "stone" | null {
   const { state: s, track } = ctx;
   const k = s.kid;
   let touched: "wall" | "stone" | null = null;
@@ -61,7 +61,7 @@ export function collideKid(ctx: SimContext): "wall" | "stone" | null {
 }
 
 /** True if the kid would be inside a wall standing at (x, y). */
-export function spotBlockedByWall(ctx: SimContext, x: number, y: number): boolean {
+export function spotBlockedByWall(ctx: RacerContext, x: number, y: number): boolean {
   const q = queryTrack(ctx.track, x, y, ctx.state.trackIndex);
   return wallOvershoot(ctx, q.lateral, kidRadius) > 0;
 }
@@ -72,7 +72,7 @@ export function spotBlockedByWall(ctx: SimContext, x: number, y: number): boolea
  * snaps the heading. The scrape or Collision is charged once, when contact
  * starts; while `wallSliding` stays set the Tyre only pays a small drag.
  */
-export function collideWalls(ctx: SimContext): void {
+export function collideWalls(ctx: RacerContext): void {
   const { state: s, profile: p, track } = ctx;
   const t = s.tyre;
   const q = queryTrack(track, t.x, t.y, s.trackIndex);
@@ -111,7 +111,7 @@ export function collideWalls(ctx: SimContext): void {
 }
 
 /** A fallen Tyre cannot leave the road: push it back and slow it. */
-export function keepTyreOnRoad(ctx: SimContext): void {
+export function keepTyreOnRoad(ctx: RacerContext): void {
   const { state: s, track } = ctx;
   const t = s.tyre;
   const q = queryTrack(track, t.x, t.y, s.trackIndex);
@@ -123,7 +123,7 @@ export function keepTyreOnRoad(ctx: SimContext): void {
 }
 
 /** Obstacle contact, near-miss detection and re-arming. */
-export function collideObstacles(ctx: SimContext): void {
+export function collideObstacles(ctx: RacerContext): void {
   const { state: s, profile: p } = ctx;
   const t = s.tyre;
   const obstacles = ctx.track.obstacles;
@@ -157,7 +157,7 @@ export function collideObstacles(ctx: SimContext): void {
 }
 
 /** Effects of a hit: speed loss, Wobble, then a Collision or (if major) a Lost Tyre. */
-function hit(ctx: SimContext, source: "wall" | Obstacle["kind"], speedLoss: number, wobble: number, major: boolean, wall: boolean): void {
+function hit(ctx: RacerContext, source: "wall" | Obstacle["kind"], speedLoss: number, wobble: number, major: boolean, wall: boolean): void {
   const { state: s, profile: p } = ctx;
   const t = s.tyre;
   s.stats.collisions++;
@@ -165,7 +165,7 @@ function hit(ctx: SimContext, source: "wall" | Obstacle["kind"], speedLoss: numb
   s.pendingSpeed = 0;
   t.speed *= 1 - clamp(speedLoss * p.collisionPenalty, 0, R.maxHitSpeedLoss);
   t.wobble = clamp(t.wobble + wobble, 0, 1);
-  ctx.events.push({ type: "collision", source, major });
+  emit(ctx, { type: "collision", source, major });
   if (major) {
     loseTyre(ctx);
     return;

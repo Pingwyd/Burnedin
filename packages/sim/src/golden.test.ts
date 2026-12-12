@@ -24,13 +24,13 @@ const SEGMENTS: Segment[] = [
   { steps: 50, input: { autoPush: true } }, // auto Push on the straight
   { steps: 30, input: { autoPush: true } },
   // A Wobble is started by hand (cornering rarely reaches it on this track), then corrected.
-  { steps: 60, input: { autoPush: true }, tapCorrectEvery: 12, setup: (sim) => (sim.state.tyre.wobble = 0.9) },
+  { steps: 60, input: { autoPush: true }, tapCorrectEvery: 12, setup: (sim) => (sim.player.tyre.wobble = 0.9) },
   { steps: 60, input: { autoPush: true, steer: 0 } },
   { steps: 100, input: { autoPush: true, boost: true } },
   { steps: 100, input: { autoPush: true, steer: 0.5 } },
   { steps: 90, input: { autoPush: true, steer: -0.4 } },
   // Uncorrected: Wobble toward Lost Tyre. Seeded by hand (the wall hit that used to start it now only eases the heading).
-  { steps: 120, input: { autoPush: true, steer: 1 }, setup: (sim) => (sim.state.tyre.wobble = 0.9) },
+  { steps: 120, input: { autoPush: true, steer: 1 }, setup: (sim) => (sim.player.tyre.wobble = 0.9) },
   { steps: 400, input: { autoPush: true } }, // Lost Tyre -> Recovering -> Rolling
   { steps: 300, input: { autoPush: true, steer: -0.3 } },
   { steps: 200, input: { autoPush: false, steer: 1 }, tapPushEvery: 20 },
@@ -50,6 +50,16 @@ function replay(sim: Sim): SimEvent[] {
     }
   }
   return events;
+}
+
+/**
+ * The single-Racer state in the shape the golden file was recorded in: race-wide
+ * fields first, then the player's own fields. Keeps the snapshot unchanged by the
+ * multi-Racer state split.
+ */
+function flatState(sim: Sim): object {
+  const { racers, ...raceWide } = sim.state;
+  return { ...raceWide, ...racers[0] };
 }
 
 function summary(e: SimEvent): string {
@@ -86,6 +96,6 @@ describe("golden replay", () => {
   });
 
   it("ends in the recorded state with the recorded events", async () => {
-    await expect(JSON.stringify({ events: events.map(summary), state: sim.state }, null, 1)).toMatchFileSnapshot("./golden-state.json");
+    await expect(JSON.stringify({ events: events.map(summary), state: flatState(sim) }, null, 1)).toMatchFileSnapshot("./golden-state.json");
   });
 });

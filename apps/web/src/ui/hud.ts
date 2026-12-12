@@ -1,4 +1,5 @@
-import type { RacerState, SimState } from "@burnedin/sim";
+import type { RacerState } from "@burnedin/sim";
+import type { PlayerRacer } from "../race/playerRacer";
 import { RACE_TEXT } from "../config/race";
 import { UI_CONFIG } from "../config/ui";
 import { el } from "./dom";
@@ -33,7 +34,7 @@ export class Hud {
     this.root.append(this.state, this.speed, meter, wobble, this.stats);
   }
 
-  update(state: SimState): void {
+  update(state: PlayerRacer): void {
     const label = STATE_LABEL[state.racer];
     if (label !== this.lastLabel) {
       this.state.textContent = label;

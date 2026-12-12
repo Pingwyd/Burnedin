@@ -1,8 +1,9 @@
-import type { SimEvent, SimState } from "@burnedin/sim";
+import type { SimEvent } from "@burnedin/sim";
+import type { PlayerRacer } from "./playerRacer";
 import { describe, expect, it } from "vitest";
 import { currentLap, formatTime, lapClock, RaceRecord } from "./raceRecord";
 
-const raceState = (lap: number, time: number, lapStartTime: number, finishTime: number | null = null): SimState => ({ time, race: { lap, lapStartTime, finishTime } }) as unknown as SimState;
+const raceState = (lap: number, time: number, lapStartTime: number, finishTime: number | null = null): PlayerRacer => ({ time, race: { lap, lapStartTime, finishTime } }) as unknown as PlayerRacer;
 
 describe("formatTime", () => {
   it("formats minutes, seconds and hundredths", () => {
@@ -28,17 +29,17 @@ describe("currentLap / lapClock", () => {
 });
 
 describe("RaceRecord", () => {
-  const lap = (n: number, lapTime: number): SimEvent => ({ type: "lapCompleted", lap: n, lapTime });
+  const lap = (n: number, lapTime: number): SimEvent => ({ type: "lapCompleted", lap: n, lapTime, racer: 0 });
   it("keeps the best Lap and the total time", () => {
     const r = new RaceRecord();
     expect(r.apply([lap(1, 30), lap(2, 28)], 2)).toBe(false);
     expect(r.bestLap).toBe(28);
-    expect(r.apply([{ type: "raceFinished", time: 58 }], 1)).toBe(true);
+    expect(r.apply([{ type: "raceFinished", time: 58, racer: 0 }], 1)).toBe(true);
     expect(r.totalTime).toBe(58);
   });
   it("ignores stale buffer entries past the count", () => {
     const r = new RaceRecord();
-    r.apply([lap(1, 40), { type: "raceFinished", time: 1 }], 1);
+    r.apply([lap(1, 40), { type: "raceFinished", time: 1, racer: 0 }], 1);
     expect(r.bestLap).toBe(40);
     expect(r.totalTime).toBeNull();
   });

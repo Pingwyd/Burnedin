@@ -21,7 +21,7 @@ describe("drainEventsInto", () => {
 
   it("reuses the array, overwriting from index 0 and leaving the tail alone", () => {
     const sim = simWithEvents();
-    const sentinel: SimEvent = { type: "boostEnd" };
+    const sentinel: SimEvent = { type: "boostEnd", racer: 0 };
     const out: SimEvent[] = [sentinel, sentinel, sentinel, sentinel, sentinel, sentinel, sentinel, sentinel, sentinel, sentinel];
     const n = sim.drainEventsInto(out);
     expect(n).toBeGreaterThan(0);
