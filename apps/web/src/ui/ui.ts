@@ -2,6 +2,8 @@ import type { Sim, SimEvent, Track } from "@burnedin/sim";
 import type { WebGLRenderer } from "three";
 import type { RaceRecord } from "../race/raceRecord";
 import type { FrameRateCap } from "../config/frameRate";
+import type { ReducedMotionPref } from "../config/accessibility";
+import type { MotionPreference } from "../accessibility/motionPreference";
 import type { InputState } from "../input";
 import { PLAYER_INDEX } from "../config/aiRacers";
 import { saveSettings, type Settings } from "../settings";
@@ -15,7 +17,9 @@ import { FpsMeter } from "./fpsMeter";
 import { HelpOverlay } from "./helpOverlay";
 import { Hud } from "./hud";
 import { MiniMap, type MiniMapView } from "./miniMap";
+import { PauseMenu } from "./pauseMenu";
 import { RaceHud } from "./raceHud";
+import { SettingsScreen, type SettingsOrigin } from "./settingsScreen";
 import { createSteerPad } from "./steerPad";
 import { Toasts } from "./toasts";
 import { Toolbar } from "./toolbar";
@@ -26,12 +30,22 @@ export interface UIOptions {
   settings: Settings;
   input: InputState;
   renderer: WebGLRenderer;
-  showFps: boolean;
+  motion: MotionPreference;
   lapCount: number;
   racerCount: number;
   track: Track;
   record: RaceRecord;
   onReset(): void;
+  /** Pause button on the toolbar. */
+  onPause(): void;
+  /** Resume button on the pause menu. */
+  onResume(): void;
+  /** Restart race button on the pause menu (the owner resumes and resets). */
+  onRestartFromMenu(): void;
+  /** Settings button on the toolbar (the owner pauses, then calls `openSettings("game")`). */
+  onOpenSettings(): void;
+  /** Settings closed: the owner decides whether to go back to the pause menu or resume. */
+  onSettingsClosed(origin: SettingsOrigin): void;
 }
 
 /** The DOM layer over the canvas: HUD, touch controls, toolbar, panels. Composes the small modules. */
@@ -46,8 +60,10 @@ export class UI {
   private readonly edgeFlash = new EdgeFlash();
   private readonly panel: TuningPanel;
   private readonly help = new HelpOverlay();
-  private readonly miniMap: MiniMapView = new MiniMap();
-  private readonly fps: FpsMeter | null;
+  private readonly miniMap: MiniMapView;
+  private readonly fps: FpsMeter;
+  private readonly pauseMenu: PauseMenu;
+  private readonly settingsScreen: SettingsScreen;
 
   constructor(private readonly opts: UIOptions) {
     const { settings, input } = opts;
@@ -55,30 +71,81 @@ export class UI {
     this.finish = new FinishScreen(opts.record, opts.racerCount, opts.onReset);
     this.buttons = new ActionButtons(input);
     this.panel = new TuningPanel(settings, this.toasts);
-    this.toolbar = new Toolbar({
-      onPushMode: (auto) => this.setPushMode(auto),
-      onFrameRate: (cap) => this.setFrameRate(cap),
-      onLowEffects: (low) => this.setLowEffects(low),
-      onMiniMap: (visible) => this.setMiniMap(visible),
-      onReset: opts.onReset,
-      onTuning: () => this.panel.toggle(),
-      onHelp: () => this.help.toggle(),
+    this.miniMap = new MiniMap(() => opts.motion.reduced);
+    this.toolbar = new Toolbar({ onPause: opts.onPause, onSettings: opts.onOpenSettings, onTuning: () => this.panel.toggle(), showTuning: import.meta.env.DEV });
+    this.pauseMenu = new PauseMenu({
+      onResume: opts.onResume,
+      onRestart: opts.onRestartFromMenu,
+      onSettings: () => this.openSettings("menu"),
+      onHelp: () => this.help.show(),
     });
-    this.fps = opts.showFps ? new FpsMeter(opts.renderer) : null;
+    this.settingsScreen = new SettingsScreen(
+      settings,
+      {
+        setPushMode: (auto) => this.setPushMode(auto),
+        setFrameRate: (cap) => this.setFrameRate(cap),
+        setLowEffects: (low) => this.setLowEffects(low),
+        setMiniMap: (visible) => this.setMiniMap(visible),
+        setShowFps: (visible) => this.setShowFps(visible),
+        setReducedMotion: (pref) => this.setReducedMotion(pref),
+      },
+      opts.onSettingsClosed,
+    );
+    this.fps = new FpsMeter(opts.renderer);
 
     const rotate = el("div", "rotate");
     rotate.append(el("div", "", "Turn your phone sideways"), el("div", "sub", "Burnedin plays in landscape"));
 
-    opts.root.append(this.hud.root, this.raceHud.root, this.hud.warning, this.toolbar.root, createSteerPad(input), this.buttons.root, this.toasts.root, this.countdown.root, this.panel.root, this.help.root, this.finish.root, this.edgeFlash.root, rotate);
-    if (this.fps) opts.root.append(this.fps.root);
+    opts.root.append(this.hud.root, this.raceHud.root, this.hud.warning, this.toolbar.root, createSteerPad(input), this.buttons.root, this.toasts.root, this.countdown.root, this.panel.root, this.finish.root, this.edgeFlash.root, this.fps.root, this.pauseMenu.root, this.settingsScreen.root, this.help.root, rotate);
     // The map sits at the bottom of the HUD column, so it can never overlap the read-outs above it.
     this.hud.root.append(this.miniMap.root);
     this.miniMap.setTrack(opts.track);
     this.miniMap.setVisible(settings.miniMap);
     this.refreshPushMode();
-    this.toolbar.setFrameRate(settings.frameRate);
-    this.toolbar.setLowEffects(settings.lowEffects);
-    this.toolbar.setMiniMap(settings.miniMap);
+    this.fps.setVisible(settings.showFps);
+  }
+
+  /** The pause menu is up: freeze CSS animations and any edge flash in progress. */
+  showPauseMenu(): void {
+    this.opts.root.classList.add("paused");
+    this.edgeFlash.setPaused(true);
+    this.pauseMenu.show();
+  }
+
+  showResumeCount(remaining: number): void {
+    this.pauseMenu.showCount(remaining);
+  }
+
+  /** Back to the game: close every pause-time screen. */
+  hidePauseUi(): void {
+    this.opts.root.classList.remove("paused");
+    this.edgeFlash.setPaused(false);
+    this.pauseMenu.hide();
+    this.settingsScreen.close();
+    this.help.hide();
+  }
+
+  openSettings(origin: SettingsOrigin): void {
+    this.pauseMenu.hide();
+    this.settingsScreen.open(origin);
+  }
+
+  /** Bring the pause menu back after the settings screen closed. */
+  returnToPauseMenu(): void {
+    this.pauseMenu.show();
+  }
+
+  /** Esc: closes the topmost screen (help, then settings). Returns false if there was nothing to close. */
+  closeTopOverlay(): boolean {
+    if (this.help.isOpen) {
+      this.help.hide();
+      return true;
+    }
+    if (this.settingsScreen.isOpen) {
+      this.settingsScreen.close();
+      return true;
+    }
+    return false;
   }
 
   /** Quick screen-edge flash for a player bump (reduced-motion stand-in for camera shake). */
@@ -89,30 +156,35 @@ export class UI {
   setLowEffects(low: boolean): void {
     this.opts.settings.lowEffects = low;
     saveSettings(this.opts.settings);
-    this.toolbar.setLowEffects(low);
+  }
+
+  setShowFps(visible: boolean): void {
+    this.opts.settings.showFps = visible;
+    saveSettings(this.opts.settings);
+    this.fps.setVisible(visible);
+  }
+
+  setReducedMotion(pref: ReducedMotionPref): void {
+    this.opts.settings.reducedMotion = pref;
+    saveSettings(this.opts.settings);
+    this.opts.motion.set(pref);
   }
 
   setMiniMap(visible: boolean): void {
     this.opts.settings.miniMap = visible;
     saveSettings(this.opts.settings);
     this.miniMap.setVisible(visible);
-    this.toolbar.setMiniMap(visible);
   }
 
   setFrameRate(cap: FrameRateCap): void {
     this.opts.settings.frameRate = cap;
     saveSettings(this.opts.settings);
-    this.toolbar.setFrameRate(cap);
   }
 
   setPushMode(auto: boolean): void {
     this.opts.settings.autoPush = auto;
     saveSettings(this.opts.settings);
     this.refreshPushMode();
-  }
-
-  togglePushMode(): void {
-    this.setPushMode(!this.opts.settings.autoPush);
   }
 
   togglePanel(): void {
@@ -137,12 +209,11 @@ export class UI {
     showEventFeedback(events, count, this.opts.lapCount, this.toasts);
     if (raceFinished) this.finish.show();
     this.finish.update(sim.order(), state.racers);
-    this.fps?.frame(frameSeconds);
+    this.fps.frame(frameSeconds);
   }
 
   private refreshPushMode(): void {
     const auto = this.opts.settings.autoPush;
-    this.toolbar.setAutoPush(auto);
     this.buttons.setAutoPush(auto);
   }
 }

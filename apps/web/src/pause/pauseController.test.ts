@@ -73,4 +73,12 @@ describe("PauseController", () => {
     expect(pause.paused).toBe(true);
     expect(log).not.toContain("resume");
   });
+
+  it("resumeNow skips the count", () => {
+    const { pause, log } = setup({ resumeCountSteps: 3 });
+    pause.pause();
+    pause.resumeNow();
+    expect(pause.paused).toBe(false);
+    expect(log).toEqual(["pause", "resume"]);
+  });
 });

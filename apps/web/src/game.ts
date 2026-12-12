@@ -4,6 +4,11 @@ import { addShake } from "./camera/cameraShake";
 import { createChaseCamera, snapChaseCamera, stepChaseCamera, type ChaseCameraOutput, type ChaseTarget } from "./camera/chaseCamera";
 import type { CameraTuning } from "./camera/cameraTuning";
 import { GameRenderer } from "./engine/gameRenderer";
+import { createFrameLoop, type FrameLoop } from "./engine/frameLoop";
+import { minFrameMs } from "./config/frameRate";
+import { MotionPreference } from "./accessibility/motionPreference";
+import { PAUSE_CONFIG } from "./config/pauseUi";
+import { PauseController } from "./pause/pauseController";
 import { createCamera, createScene } from "./engine/createScene";
 import { InputState } from "./input";
 import { NO_SOUND, type SoundCue } from "./audio/soundCues";
@@ -19,6 +24,9 @@ import { RacerView } from "./racer/racerView";
 import { loadSettings } from "./settings";
 import { UI } from "./ui/ui";
 import { createTrackWorld } from "./world/trackWorld";
+
+/** A frame longer than this (s) is a stall (tab switch); it is shortened so nothing lurches. */
+const MAX_FRAME_SECONDS = 0.1;
 
 /** Glue: input -> sim.advance -> interpolated pose -> chase camera -> draw -> HUD. Holds no rules. */
 export class Game {
@@ -45,13 +53,16 @@ export class Game {
   private readonly target: ChaseTarget = { x: 0, z: 0, heading: 0, speed: 0, boosting: false };
   /** Camera tuning with the Boost effects removed, used when the player prefers reduced motion. */
   private readonly calmTuning: CameraTuning = { ...this.settings.camera };
-  private readonly reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  /** The one place that decides whether motion is reduced (setting, else the device). */
+  private readonly motion = new MotionPreference(this.settings.reducedMotion);
+  private loop: FrameLoop | null = null;
+  private readonly pauseControl: PauseController;
   private appliedFov = 0;
   /** Sound hooks; the Audio lane replaces this with a real implementation. */
   sound: SoundCue = NO_SOUND;
   private readonly contactFeedback = new ContactFeedback(
     this.poses,
-    { lowEffects: () => this.settings.lowEffects, reducedMotion: () => this.reducedMotion.matches },
+    { lowEffects: () => this.settings.lowEffects, reducedMotion: () => this.motion.reduced },
     { shake: (strength) => addShake(this.chase.shake, strength), flashEdges: (strength) => this.ui.flashEdges(strength) },
   );
 
@@ -64,19 +75,80 @@ export class Game {
       settings: this.settings,
       input: this.input,
       renderer: this.gameRenderer.renderer,
-      showFps: import.meta.env.DEV,
+      motion: this.motion,
       lapCount: this.lapCount,
       racerCount: this.racerCount,
       track: this.track,
       record: this.record,
       onReset: () => this.reset(),
+      onPause: () => void this.pauseControl.pause(),
+      onResume: () => this.pauseControl.resume(),
+      onRestartFromMenu: () => {
+        this.reset();
+        this.pauseControl.resumeNow();
+      },
+      onOpenSettings: () => this.openSettingsFromGame(),
+      onSettingsClosed: (origin) => this.settingsClosed(origin),
     });
+    this.pauseControl = new PauseController(
+      {
+        // The finish screen has its own Race again button; pausing there would only get in the way.
+        canPause: () => this.sim.state.racers[PLAYER_INDEX]!.race.finishTime === null,
+        onPause: () => {
+          this.input.releaseAll();
+          this.input.gameKeysEnabled = false;
+          this.loop?.stop();
+          this.ui.showPauseMenu();
+        },
+        onResumeCount: (remaining) => this.ui.showResumeCount(remaining),
+        onResume: () => {
+          this.input.gameKeysEnabled = true;
+          this.ui.hidePauseUi();
+          this.loop?.start();
+        },
+      },
+      PAUSE_CONFIG,
+    );
     this.input.onCommand = (cmd) => {
-      if (cmd === "pushMode") this.ui.togglePushMode();
-      else if (cmd === "reset") this.reset();
+      if (cmd === "pause") {
+        if (!this.ui.closeTopOverlay()) this.pauseControl.toggle();
+      } else if (cmd === "reset") this.reset();
       else this.ui.togglePanel();
     };
+    // Phone call, app switch, tab change: pause so the race is not lost while away.
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) this.pauseControl.pause();
+    });
+    window.addEventListener("blur", () => void this.pauseControl.pause());
+    // A resize clears the canvas; while paused nothing redraws, so draw once.
+    window.addEventListener("resize", () => {
+      if (this.pauseControl.paused) this.gameRenderer.render(this.scene);
+    });
     this.reset();
+  }
+
+  /** Starts the real-time loop. Pausing stops it (no drawing, no stepping); resuming restarts it with a fresh clock. */
+  start(): void {
+    this.loop = createFrameLoop(
+      (dt) => this.frame(Math.min(dt, MAX_FRAME_SECONDS)),
+      () => minFrameMs(this.settings.frameRate),
+    );
+    this.loop.start();
+  }
+
+  get paused(): boolean {
+    return this.pauseControl.paused;
+  }
+
+  /** Toolbar settings button: pause (if allowed), then show the settings screen. Done returns to the game. */
+  private openSettingsFromGame(): void {
+    this.pauseControl.pause();
+    this.ui.openSettings("game");
+  }
+
+  private settingsClosed(origin: "menu" | "game"): void {
+    if (origin === "menu") this.ui.returnToPauseMenu();
+    else this.pauseControl.resume();
   }
 
   private createSim(): Sim {
@@ -95,6 +167,8 @@ export class Game {
 
   /** One frame. In the browser the loop calls it; tests and screenshots can call it by hand. */
   frame(frameSeconds: number): void {
+    // Paused: nothing steps and no time passes. The loop is stopped too; this guards hand-stepped frames.
+    if (this.pauseControl.paused) return;
     const { sim, chaseOut } = this;
     // The player's finish does not end the race: AI Racers keep going until all are home.
     if (!this.allFinished()) sim.advance(frameSeconds, this.input.read(this.settings.autoPush));
@@ -152,7 +226,7 @@ export class Game {
   }
 
   private activeTuning(): CameraTuning {
-    if (!this.reducedMotion.matches) return this.settings.camera;
+    if (!this.motion.reduced) return this.settings.camera;
     Object.assign(this.calmTuning, this.settings.camera);
     this.calmTuning.boostFov = 0;
     this.calmTuning.boostPullBack = 0;

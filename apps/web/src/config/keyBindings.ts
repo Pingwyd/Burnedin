@@ -12,7 +12,8 @@ export const KEY_BINDINGS = {
   boost: ["Space"],
   correct: ["ShiftLeft", "ShiftRight", "ArrowDown", "KeyS"],
   /** One-shot commands. */
-  pushMode: ["KeyP"],
+  /** Pause / resume (also closes the settings screen and help). Push mode lives in the settings screen. */
+  pause: ["Escape", "KeyP"],
   reset: ["KeyR"],
   panel: ["KeyT"],
 } as const;

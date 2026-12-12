@@ -52,6 +52,13 @@ export class PauseController {
     this.countStep(this.config.resumeCountSteps);
   }
 
+  /** Resume with no count (for Restart: the race has its own 3-2-1). */
+  resumeNow(): void {
+    if (this.state === "running") return;
+    globalThis.clearTimeout(this.timer);
+    this.finishResume();
+  }
+
   toggle(): void {
     if (this.state === "running") this.pause();
     else this.resume();

@@ -38,10 +38,10 @@ export class MiniMap implements MiniMapView {
   private readonly point2: MapPoint = { x: 0, y: 0 };
   /** Map position of each Checkpoint, computed once per Track. */
   private checkpointPoints: MapPoint[] = [];
-  private readonly reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   private readonly observer: ResizeObserver;
 
-  constructor() {
+  /** `reducedMotion` is read every frame, so the setting applies live. */
+  constructor(private readonly reducedMotion: () => boolean) {
     this.root.setAttribute("role", "img");
     this.root.setAttribute("aria-label", "Mini map of the Track");
     this.root.append(this.roadCanvas, this.iconCanvas);
@@ -66,7 +66,7 @@ export class MiniMap implements MiniMapView {
     const ctx = this.iconCtx;
     ctx.clearRect(0, 0, this.width, this.height);
     const { racers, time } = sim.state;
-    const reduced = this.reducedMotion.matches;
+    const reduced = this.reducedMotion();
     this.drawNextCheckpoint(ctx, racers[PLAYER_INDEX]!.race.nextCheckpoint);
     // AI first so the player's arrow is always on top.
     for (let i = racers.length - 1; i >= 0; i--) {

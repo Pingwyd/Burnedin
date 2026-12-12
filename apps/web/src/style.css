@@ -29,6 +29,12 @@
   --countdown-top: 18%;
   --finish-button-height: 64px;
   --finish-button-width: 220px;
+  /* Pause and settings screens. */
+  --pause-button-size: 56px;
+  --pause-resume-height: 72px;
+  --pause-card-width: 320px;
+  --settings-card-width: 760px;
+  --setting-button-min-width: 72px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {
@@ -69,14 +75,11 @@ button.primary { background: var(--accent); color: #231a00; border-color: transp
 .minimap { position: relative; width: var(--minimap-size); height: var(--minimap-size); margin-top: 6px; background: rgba(12, 18, 16, 0.5); border: 1px solid var(--line); border-radius: 10px; pointer-events: none !important; }
 .minimap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 
-/* Toolbar */
-.toolbar { position: absolute; top: calc(var(--safe-t) + 8px); right: calc(var(--safe-r) + 10px); display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
-.seg { display: flex; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.seglabel { padding: 0 8px; font-size: 11px; color: var(--dim); }
-.seg button { border: 0; border-radius: 0; background: transparent; padding: 8px 12px; min-width: 56px; min-height: var(--touch-min); }
-.seg button.on { background: var(--accent); color: #231a00; font-weight: 800; }
-.icons { display: flex; gap: 6px; }
+/* Toolbar: a slim icon row in the top-right corner; Pause is the corner button */
+.toolbar { position: absolute; top: calc(var(--safe-t) + 8px); right: calc(var(--safe-r) + 10px); display: flex; gap: 6px; align-items: center; }
 button.icon { width: var(--touch-min); height: var(--touch-min); padding: 0; font-size: 18px; background: var(--panel); }
+button.icon.pausebtn { width: var(--pause-button-size); height: var(--pause-button-size); font-size: 24px; border-color: rgba(255,255,255,0.4); }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 /* Touch controls */
 .steerpad { position: absolute; left: calc(var(--safe-l) + 16px); bottom: calc(var(--safe-b) + 16px); width: var(--steer-pad-width); height: var(--steer-pad-height); border-radius: calc(var(--steer-pad-height) / 2); background: rgba(255,255,255,0.09); border: 2px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-size: 26px; color: rgba(255,255,255,0.5); touch-action: none; }
@@ -137,6 +140,37 @@ button.fix.alert { background: #b3261e; border-color: #ffb4ab; animation: blink 
 /* Reduced-motion stand-in for the bump shake: a soft tint around the edges only (the middle stays clear). */
 .edgeflash { position: absolute; inset: 0; pointer-events: none !important; opacity: 0; box-shadow: inset 0 0 40px 12px var(--edgeflash-color); }
 
+/* Pause menu */
+.pausemenu { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.6); }
+.pausemenu .card { width: var(--pause-card-width); max-width: 92vw; background: #17211b; border: 2px solid var(--accent); border-radius: 16px; padding: 12px 18px 16px; text-align: center; }
+.pausemenu h2 { margin: 0 0 10px; font-size: 24px; color: var(--accent); }
+.pausemenu .resume { width: 100%; min-height: var(--pause-resume-height); font-size: 26px; }
+.pausesecondary { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+.pausesecondary button { padding: 6px 4px; }
+.resumecount { font-size: var(--countdown-size); font-weight: 900; color: var(--accent); text-shadow: 0 3px 0 #000; }
+
+/* Settings screen */
+.settings { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: calc(var(--safe-t) + 6px) calc(var(--safe-r) + 8px) calc(var(--safe-b) + 6px) calc(var(--safe-l) + 8px); background: rgba(0,0,0,0.78); }
+.settings .card { width: min(var(--settings-card-width), 100%); max-height: 100%; display: flex; flex-direction: column; background: #17211b; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.settingshead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 12px 6px 18px; border-bottom: 1px solid var(--line); }
+.settingshead h2 { margin: 0; font-size: 20px; }
+.settingshead button { min-width: 112px; }
+.settingsbody { flex: 1; overflow-y: auto; padding: 0 18px 14px; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+.settingsbody h3 { margin: 12px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); }
+.settingsrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,0.07); }
+.settingstext { flex: 1; min-width: 0; }
+.settinglabel { font-weight: 700; font-size: 15px; }
+.settinghelp { font-size: 12px; color: var(--dim); margin-top: 1px; }
+.segmented { display: flex; flex-shrink: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: rgba(255,255,255,0.04); }
+.segbtn { border: 0; border-radius: 0; background: transparent; min-width: var(--setting-button-min-width); padding: 6px 12px; display: flex; align-items: center; justify-content: center; gap: 5px; }
+.segbtn + .segbtn { border-left: 1px solid var(--line); }
+.segbtn .check { display: none; font-weight: 900; }
+.segbtn.on { background: var(--accent); color: #231a00; font-weight: 800; }
+.segbtn.on .check { display: inline; }
+
+/* Paused: freeze CSS animations (blinking, toasts, pop). */
+#ui.paused *, #ui.paused *::before, #ui.paused *::after { animation-play-state: paused !important; }
+
 /* Portrait */
 .rotate { position: absolute; inset: 0; background: #0b130f; display: none; flex-direction: column; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; text-align: center; }
 .rotate .sub { font-size: 14px; color: var(--dim); font-weight: 500; margin-top: 6px; }
@@ -145,23 +179,17 @@ button.fix.alert { background: #b3261e; border-color: #ffb4ab; animation: blink 
 @media (max-height: 420px) {
   :root { --steer-pad-height: 84px; --push-size: 92px; }
   .speed { font-size: 18px; }
-  .seg button { padding: 6px 10px; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .warning, button.fix.alert { animation: none; }
-  .toast { animation: none; }
-  .countdown.pop { animation: none; }
-}
+/* Reduced motion: the class on <html> comes from the Reduced motion setting (MotionPreference), not straight from the device. */
+.reduce-motion .warning, .reduce-motion button.fix.alert, .reduce-motion .toast, .reduce-motion .countdown.pop { animation: none; }
 
 /* Place read-out, results table */
 .racepos { display: flex; align-items: center; gap: 4px; font-size: 17px; padding: 2px 8px; border-radius: 999px; border: 2px solid transparent; }
 .placearrow { font-size: 13px; }
 .racepos.changed { border-color: var(--accent); background: rgba(255, 200, 61, 0.18); }
 .racepos.changed[data-change="down"] { border-style: dashed; }
-@media (prefers-reduced-motion: no-preference) {
-  .racepos.changed { animation: placepop 0.4s ease-out; }
-}
+html:not(.reduce-motion) .racepos.changed { animation: placepop 0.4s ease-out; }
 @keyframes placepop { 0% { transform: scale(1.4); } 100% { transform: scale(1); } }
 .results { margin: 6px 0 10px; display: flex; flex-direction: column; gap: 3px; min-width: 260px; }
 .resultrow { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 3px 10px; border-radius: 8px; background: rgba(255,255,255,0.05); font-size: 15px; text-align: left; font-variant-numeric: tabular-nums; }

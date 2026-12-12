@@ -15,8 +15,10 @@ export class InputState {
   private pushLatch = false;
   private correctLatch = false;
   private steerLatch = 0;
-  /** Called for one-shot keyboard commands (push mode, reset, panel). */
-  onCommand: (cmd: "pushMode" | "reset" | "panel") => void = () => {};
+  /** Called for one-shot keyboard commands (pause, reset, panel). */
+  onCommand: (cmd: "pause" | "reset" | "panel") => void = () => {};
+  /** False while paused: only the pause key works, and other keys keep their normal browser behaviour (Space/Enter press buttons). */
+  gameKeysEnabled = true;
 
   constructor() {
     window.addEventListener("keydown", (e) => this.keyDown(e));
@@ -28,6 +30,10 @@ export class InputState {
   private keyDown(e: KeyboardEvent): void {
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && (t as HTMLInputElement).type !== "range"))) return;
+    if (!this.gameKeysEnabled) {
+      if (!e.repeat && actionFor(e.code) === "pause") this.onCommand("pause");
+      return;
+    }
     if (e.repeat) {
       if (PREVENT_DEFAULT_KEYS.has(e.code)) e.preventDefault();
       return;
@@ -47,10 +53,10 @@ export class InputState {
       case "correct":
         this.correctLatch = true;
         break;
-      case "pushMode":
+      case "pause":
       case "reset":
       case "panel":
-        this.onCommand(actionFor(e.code) as "pushMode" | "reset" | "panel");
+        this.onCommand(actionFor(e.code) as "pause" | "reset" | "panel");
         break;
     }
   }
@@ -62,7 +68,8 @@ export class InputState {
     this.correctLatch = true;
   }
 
-  private releaseAll(): void {
+  /** Drop every held key, touch and latched press (pause, blur, tab hidden), so nothing is stuck on at resume. */
+  releaseAll(): void {
     this.keys.clear();
     this.touchSteer = 0;
     this.touchPush = false;
