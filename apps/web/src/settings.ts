@@ -1,4 +1,5 @@
 import { DEFAULT_PROFILE, mergeProfile, PROFILE_KEYS, type StatProfile } from "@burnedin/sim";
+import { DEFAULT_AUDIO_SETTINGS } from "./config/audioSettings";
 import { DEFAULT_FRAME_RATE, isFrameRateCap, type FrameRateCap } from "./config/frameRate";
 import { DEFAULT_REDUCED_MOTION, type ReducedMotionPref } from "./config/accessibility";
 import { reducedMotionOf } from "./accessibility/motionPreference";
@@ -14,6 +15,11 @@ export interface Settings {
   /** Show the FPS / draw-call readout. Defaults to on in dev builds only. */
   showFps: boolean;
   reducedMotion: ReducedMotionPref;
+  /** Overall volume, 0..1. */
+  masterVolume: number;
+  /** Sound-effect volume, 0..1. */
+  sfxVolume: number;
+  muted: boolean;
   profile: StatProfile;
   camera: CameraTuning;
 }
@@ -26,11 +32,15 @@ const SIGNATURE = [...PROFILE_KEYS, "|", ...CAMERA_TUNING_KEYS].join(",");
 type Preferences = Omit<Settings, "profile" | "camera">;
 
 function defaultPreferences(): Preferences {
-  return { autoPush: true, frameRate: DEFAULT_FRAME_RATE, lowEffects: false, miniMap: true, showFps: import.meta.env.DEV, reducedMotion: DEFAULT_REDUCED_MOTION };
+  return { autoPush: true, frameRate: DEFAULT_FRAME_RATE, lowEffects: false, miniMap: true, showFps: import.meta.env.DEV, reducedMotion: DEFAULT_REDUCED_MOTION, ...DEFAULT_AUDIO_SETTINGS };
 }
 
 function defaults(): Settings {
   return { ...defaultPreferences(), profile: { ...DEFAULT_PROFILE }, camera: { ...DEFAULT_CAMERA_TUNING } };
+}
+
+function volumeOf(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback;
 }
 
 /** Reads each saved preference, falling back to its default, so saves from older versions still load. */
@@ -43,6 +53,9 @@ function preferencesOf(saved: Record<string, unknown>): Preferences {
     miniMap: saved.miniMap !== false,
     showFps: typeof saved.showFps === "boolean" ? saved.showFps : d.showFps,
     reducedMotion: reducedMotionOf(saved.reducedMotion, d.reducedMotion),
+    masterVolume: volumeOf(saved.masterVolume, d.masterVolume),
+    sfxVolume: volumeOf(saved.sfxVolume, d.sfxVolume),
+    muted: saved.muted === true,
   };
 }
 

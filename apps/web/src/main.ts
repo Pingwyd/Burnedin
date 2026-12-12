@@ -1,7 +1,10 @@
 import "./style.css";
+import { installAudio } from "./audio/audioSetup";
 import { Game } from "./game";
 
 const game = new Game(document.getElementById("game")!, document.getElementById("ui")!);
+const audio = installAudio(game.settings);
+game.sound = audio.cues;
 game.start();
 
 if (import.meta.env.DEV) {
@@ -19,5 +22,5 @@ if (import.meta.env.DEV) {
     /** Fake a scrape for Racer `a`. */
     scrape: (a: number) => game.routeFeedback([{ type: "racerScrape", racer: a, other: -1 }], 1),
   };
-  (window as unknown as { burnedin: unknown }).burnedin = { game, devContact };
+  (window as unknown as { burnedin: unknown }).burnedin = { game, devContact, audio };
 }

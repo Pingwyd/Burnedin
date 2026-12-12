@@ -328,6 +328,29 @@ File: `apps/web/src/config/contactFeedback.ts`. Routing is in `feedback/contactR
 | `EDGE_FLASH.durationMs`, `maxOpacity`, `minOpacity` | Reduced-motion stand-in for shake: a quick edge tint for the player's own bumps | 120 to 400 ms; opacity 0.1 to 0.6 |
 | `apps/web/src/style.css` `:root` `--edgeflash-color`, `.edgeflash` | Edge flash colour and the blur/spread of the tint (never covers the middle of the screen) | any colour |
 
+## 7c. Audio
+
+Sounds are made in code with Web Audio (no files). Files: `apps/web/src/config/audio.ts` and `config/audioSettings.ts`. Sounds play for the player only. Nothing is shown only by sound: every cue has an existing visual one.
+
+| File | Setting | What it changes | Safe range |
+| --- | --- | --- | --- |
+| `config/audio.ts` `SFX_RECIPES.<cue>` | `gain`, `minGap`, `layers` | One recipe per one-shot: `countdownTick`, `go`, `bump`, `scrape`, `push`, `boostStart`, `wobbleStart`, `wobbleSaved`, `lostTyre`, `recovered`, `checkpoint`, `lapCompleted`, `checkpointMissed`, `finished`. `gain` = overall level; `minGap` = shortest seconds between plays (repeats are dropped) | gain 0.1 to 0.8; minGap 0 to 1 s |
+| each layer | `wave` / `filter`, `freq`, `freqEnd`, `q` | Tone: oscillator shape and the pitch glide (Hz). Noise: filter type, centre Hz at start and end, resonance | tones 50 to 3000 Hz; noise 200 to 3000 Hz; q 0.5 to 6 |
+| each layer | `delay`, `attack`, `decay`, `gain` | Start offset, fade-in, fade-out (s) and peak level of the layer. Notes in a fanfare are layers with growing `delay` | attack 0.001 to 0.05; decay 0.03 to 1; gain 0.05 to 1 |
+| `AUDIO.maxVoices` | Most one-shots at once; the quietest is dropped | 6 to 16 |
+| `AUDIO.autoPushGainShare` | Auto Push tap level as a share of a manual tap | 0.2 to 1 |
+| `AUDIO.bump` | `impactForFull` (m/s of a full-loudness bump), `minGainShare` (loudness of the lightest bump), `pitchLight` / `pitchHard` (pitch factor for light and hard bumps; harder = lower) | impact 3 to 10; share 0.2 to 0.6; pitch 0.6 to 1.6 |
+| `AUDIO.compressor` | Output limiter that stops stacked sounds from clipping | keep threshold -20 to -8 dB |
+| `AUDIO.volumeSmoothing`, `silenceGain`, `stopPadding`, `evictFade`, `noiseSeconds` | Glide time for volume changes; envelope floor; tail padding; fade for a dropped voice; length of the shared noise buffer | leave unless there are clicks |
+| `ROLLING_LOOP.speedForFull`, `minSpeed` | Speed (m/s) of the loudest, highest rumble; below `minSpeed` it is silent | 10 to 18; 0.1 to 1 |
+| `ROLLING_LOOP.minGain`, `maxGain` | Rumble level at slowest and fastest | max 0.1 to 0.5 |
+| `ROLLING_LOOP.rumbleHzMin/Max`, `noiseHzMin/Max`, `noiseQ`, `rumbleShare`, `rumbleWave` | Rumble pitch (Hz), noise filter range, mix of rumble vs noise | rumble 30 to 120 Hz; noise 150 to 2500 Hz |
+| `ROLLING_LOOP.smoothing`, `fadeOut`, `updateInterval` | Glide time of pitch and level; fade when the Tyre is lost; how often (s) the loop is updated (higher = cheaper, steppier) | 0.03 to 0.2; 0.05 to 0.4; 0.03 to 0.1 |
+| `BOOST_LOOP.noiseHz`, `noiseQ`, `gain`, `fadeIn`, `fadeOut` | The rush while Boost is held | gain 0.1 to 0.5 |
+| `config/audioSettings.ts` `DEFAULT_AUDIO_SETTINGS` | Default `masterVolume`, `sfxVolume` (0..1) and `muted` | 0 to 1 |
+| `apps/web/src/settings.ts` | `masterVolume`, `sfxVolume`, `muted` (saved in the browser; old saves load with the defaults). No settings-screen rows yet | 0 to 1 |
+| `config/keyBindings.ts` `mute` | Dev key (M) that toggles mute | any free key |
+
 ## 8. Build and dev
 
 | File | Setting | What it changes |

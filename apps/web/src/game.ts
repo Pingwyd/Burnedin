@@ -11,6 +11,7 @@ import { PAUSE_CONFIG } from "./config/pauseUi";
 import { PauseController } from "./pause/pauseController";
 import { createCamera, createScene } from "./engine/createScene";
 import { InputState } from "./input";
+import { routeSoundEvents, updateLoopCues } from "./audio/audioRouting";
 import { NO_SOUND, type SoundCue } from "./audio/soundCues";
 import { ContactFeedback } from "./feedback/contactFeedback";
 import { routeFeedbackEvents } from "./feedback/contactRouting";
@@ -159,6 +160,7 @@ export class Game {
 
   reset(): void {
     this.sim = this.createSim();
+    this.sound.stopLoops();
     this.record.reset();
     this.ui.resetRace();
     this.interpolateAll();
@@ -178,6 +180,8 @@ export class Game {
 
     this.interpolateAll();
     this.routeFeedback(this.events, eventCount);
+    routeSoundEvents(this.events, eventCount, this.sound);
+    updateLoopCues(sim.player.racer, sim.player.tyre.speed, this.sound);
     this.fillTarget();
     stepChaseCamera(this.chase, this.target, frameSeconds, this.activeTuning(), chaseOut);
     this.camera.position.set(chaseOut.x, chaseOut.y, chaseOut.z);
