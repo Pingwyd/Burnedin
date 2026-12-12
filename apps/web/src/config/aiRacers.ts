@@ -1,5 +1,3 @@
-import type { AiSkill } from "@burnedin/sim";
-
 /** Racer 0 is the player; AI Racers follow in roster order (decisions #28, #32). */
 export const PLAYER_INDEX = 0;
 export const PLAYER_NAME = "You";
@@ -23,12 +21,14 @@ export function racerName(index: number): string {
 /** Name tags above AI Racers. Metres, pixels and hex/CSS colours. See docs/tuning.md section 6. */
 export const NAME_TAG = {
   /** World height (m) of the tag; its width follows the text. */
-  worldHeight: 0.34,
+  worldHeight: 0.46,
   /** Gap (m) above the top of the kid. */
   gapAboveKid: 0.12,
   /** Fully opaque up to this camera distance (m), fading to hidden at `hideDistance`. */
   fadeStartDistance: 14,
   hideDistance: 30,
+  /** Closer than this (m) the tag stops growing on screen (its world size shrinks with the distance), so a Racer beside the camera does not get a huge label. */
+  fullSizeDistance: 9,
   /** Too close to the camera the tag fades out so it never covers the view: hidden at `minDistance`, full at `nearFullDistance`. */
   minDistance: 1.5,
   nearFullDistance: 3,

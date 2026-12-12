@@ -7,6 +7,11 @@ export const RACE_TEXT = {
   checkpoint: "Checkpoint",
   nextLap: (lap: number): string => `Lap ${lap}!`,
   finalLap: "Final lap!",
+  /** Place read-out "2/4", with a small arrow when it just changed. */
+  place: (place: number, total: number): string => `${place}/${total}`,
+  placeUp: "▲",
+  placeDown: "▼",
+  stillRacing: "Racing…",
   missedGate: "Missed checkpoint: go back",
   go: "GO!",
   getReady: "Get ready",
@@ -25,6 +30,8 @@ export const RACE_UI = {
   hundredthsPerSecond: 100,
   /** Missed-checkpoint toast is shown at most once per this many ms. */
   missedGateThrottleMs: 4000,
+  /** How long the place read-out stays highlighted after it changes. */
+  placeHighlightMs: 1200,
   /** How long "GO!" stays on screen after the race starts. */
   goFlashMs: 800,
 } as const;

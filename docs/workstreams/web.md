@@ -1,6 +1,6 @@
 # Web lane handoff
 
-Last updated after the 3-2-1-GO countdown overlay. Before that: Circuit Race HUD (Laps, finish screen, gates). Earlier: Three.js rebuild of `apps/web` (decisions #19, #20; ADR 0002). Read `CLAUDE.md`, `docs/decisions.md` and `docs/tuning.md` first. This lane owns `apps/web`; it never edits `packages/sim`.
+Last updated after the AI Racers (4-Racer race, name tags, place HUD, results table). Before that: 3-2-1-GO countdown overlay. Before that: Circuit Race HUD (Laps, finish screen, gates). Earlier: Three.js rebuild of `apps/web` (decisions #19, #20; ADR 0002). Read `CLAUDE.md`, `docs/decisions.md` and `docs/tuning.md` first. This lane owns `apps/web`; it never edits `packages/sim`.
 
 ## Current state
 Greybox on Three.js with Circuit Race HUD: chase camera, static low-poly road, obstacle meshes, Tyre torus, camera-facing kid sprite (placeholder canvas silhouette), Stick, blob shadows, DOM HUD, touch controls, tuning panel (camera + handling sliders), dev FPS readout. `pnpm lint`, `typecheck`, `test`, `build` pass (27 tests in `apps/web`, 64 sim tests). About 8 draw calls and 8.7k triangles per frame.
@@ -55,5 +55,18 @@ Player setting (not the dev tuning panel): Max (default, every rAF), 60, 30. Opt
 - Not measured on a real budget Android phone yet; FPS was only seen in the desktop browser pane.
 - UI is greybox DOM; the UI lane may restyle it. `UI_CONFIG` and the CSS `:root` variables hold the numbers.
 
-## Suggested next task
+## Earlier suggested next task
 Measure on a real phone over the LAN (FPS readout is on in `pnpm dev`), then plug the first real kid sprite sheet into `CharacterSprite`, then start the Street kit scenery with the Art/Content lane.
+
+## AI Racers (4-Racer race)
+- `Game` builds a new `Sim` on every race (`createSim`): `profiles: [settings.profile, ...3 default copies]`, `ai: [null, ...AI_FIELD]`, `seed: freshSeed()` (`race/raceSeed.ts`). `game.sim` is therefore not stable across resets; always read it fresh. Player input drives Racer 0 only.
+- Events: `race/playerEvents.ts` `isPlayerEvent` (race-wide or `racer === 0`); used by `RaceRecord.apply` and `ui/feedback.ts`. Any new event consumer must use it.
+- Drawing: one `RacerView` + one reused `Pose` per Racer (`Game.views/poses`); `interpolatePose(sim, index, out)`. AI recolours: `createPlaceholderSprite(shirt)` and `TyreView(color)`; colours/names/tag numbers in `config/aiRacers.ts`. Name tags: `racer/nameTag.ts` (camera-facing Sprite, opacity by distance, on-screen size capped up close).
+- HUD: `RaceHud` shows "2/4" from `sim.positions()[0]`; on a change it highlights with an arrow and outline for `RACE_UI.placeHighlightMs` (animation off under reduced motion). Finish screen (`ui/finishScreen.ts`) has a live results table from `sim.order()`; the sim keeps stepping after the player finishes and stops (`Game.allFinished`) once all Racers have finished.
+- `race/playerRacer.ts` is gone: HUD parts take `(racer: RacerSim, ...)` and `UI.update(sim, ...)`.
+- Measured: ~1.3 ms per full frame (step + draw) in the desktop browser pane with 4 Racers, 22 draw calls, 9.8k triangles at the start grid; capped 60 fps. Not measured on a real phone yet.
+- Gotchas: start-grid AI Racers sit beside/behind the player, so with the chase camera some are off-screen at the start. Racers pass through each other (decisions #29). Screenshot trick for the finish screen: set the player Racer to AI by copying an entry of `sim.aiStates` (private) and step `game.frame`; the finish screen opens on a real `setTimeout`.
+- Sim API gaps: none blocking. Wanted: a `Sim.reseed()` (we rebuild the `Sim` per race instead) and a public way to run Racer 0 as AI (demo / attract mode).
+
+## Suggested next task (after AI Racers)
+Racer bumping visuals once Core adds `racerContact` (event filtering is already in place), then measure on a real phone, then the sprite sheet for the kid.

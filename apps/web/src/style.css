@@ -143,3 +143,19 @@ button.fix.alert { background: #b3261e; border-color: #ffb4ab; animation: blink 
   .toast { animation: none; }
   .countdown.pop { animation: none; }
 }
+
+/* Place read-out, results table */
+.racepos { display: flex; align-items: center; gap: 4px; font-size: 17px; padding: 2px 8px; border-radius: 999px; border: 2px solid transparent; }
+.placearrow { font-size: 13px; }
+.racepos.changed { border-color: var(--accent); background: rgba(255, 200, 61, 0.18); }
+.racepos.changed[data-change="down"] { border-style: dashed; }
+@media (prefers-reduced-motion: no-preference) {
+  .racepos.changed { animation: placepop 0.4s ease-out; }
+}
+@keyframes placepop { 0% { transform: scale(1.4); } 100% { transform: scale(1); } }
+.results { margin: 6px 0 10px; display: flex; flex-direction: column; gap: 3px; min-width: 260px; }
+.resultrow { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 3px 10px; border-radius: 8px; background: rgba(255,255,255,0.05); font-size: 15px; text-align: left; font-variant-numeric: tabular-nums; }
+.resultrow.you { background: rgba(255, 200, 61, 0.22); border: 1px solid var(--accent); font-weight: 800; }
+.rplace { color: var(--accent); font-weight: 800; }
+.rtime { color: var(--dim); }
+.resultrow.you .rtime { color: inherit; }

@@ -1,4 +1,4 @@
-import { createGreyboxTrack, RACE_RULES, Sim, type SimEvent } from "@burnedin/sim";
+import { AI_FIELD, createGreyboxTrack, DEFAULT_PROFILE, RACE_RULES, Sim, type SimEvent } from "@burnedin/sim";
 import type { PerspectiveCamera, Scene } from "three";
 import { createChaseCamera, snapChaseCamera, stepChaseCamera, type ChaseCameraOutput, type ChaseTarget } from "./camera/chaseCamera";
 import type { CameraTuning } from "./camera/cameraTuning";
@@ -6,9 +6,11 @@ import { GameRenderer } from "./engine/gameRenderer";
 import { createCamera, createScene } from "./engine/createScene";
 import { InputState } from "./input";
 import { createPlaceholderSprite } from "./racer/characterSprite";
-import { playerRacer } from "./race/playerRacer";
+import { AI_RACER_LOOKS, AI_ROSTER, PLAYER_INDEX } from "./config/aiRacers";
+import { freshSeed } from "./race/raceSeed";
 import { RaceRecord } from "./race/raceRecord";
-import { createPose, interpolatePose } from "./racer/pose";
+import { NameTag } from "./racer/nameTag";
+import { createPose, interpolatePose, type Pose } from "./racer/pose";
 import { RacerView } from "./racer/racerView";
 import { loadSettings } from "./settings";
 import { UI } from "./ui/ui";
@@ -18,7 +20,10 @@ import { createTrackWorld } from "./world/trackWorld";
 export class Game {
   readonly settings = loadSettings();
   readonly lapCount = RACE_RULES.lapCount;
-  readonly sim = new Sim({ track: createGreyboxTrack(), profile: this.settings.profile, lapCount: this.lapCount });
+  /** The player plus the AI field (decisions #28). Replaced on every new race so the AI gets a fresh seed. */
+  sim: Sim;
+  private readonly racerCount = 1 + AI_FIELD.length;
+  private readonly track = createGreyboxTrack();
   private readonly record = new RaceRecord();
   /** Reused every frame: the sim copies this frame's events in; `eventCount` says how many are fresh. */
   private readonly events: SimEvent[] = [];
@@ -26,10 +31,11 @@ export class Game {
   readonly scene: Scene = createScene();
   readonly camera: PerspectiveCamera = createCamera(this.settings.camera.fov);
   private readonly gameRenderer: GameRenderer;
-  private readonly racer = new RacerView(createPlaceholderSprite());
+  /** One view and one reused pose per Racer; index 0 is the player. */
+  private readonly views: RacerView[] = createRacerViews();
   private readonly ui: UI;
 
-  private readonly pose = createPose();
+  private readonly poses: Pose[] = this.views.map(() => createPose());
   private readonly chase = createChaseCamera();
   private readonly chaseOut: ChaseCameraOutput = { x: 0, y: 0, z: 0, lookX: 0, lookY: 0, lookZ: 0, fov: 0, yaw: 0 };
   private readonly target: ChaseTarget = { x: 0, z: 0, heading: 0, speed: 0, boosting: false };
@@ -39,8 +45,9 @@ export class Game {
   private appliedFov = 0;
 
   constructor(gameRoot: HTMLElement, uiRoot: HTMLElement) {
+    this.sim = this.createSim();
     this.gameRenderer = new GameRenderer(gameRoot, this.camera);
-    this.scene.add(createTrackWorld(this.sim.track), this.racer.object);
+    this.scene.add(createTrackWorld(this.track), ...this.views.map((v) => v.object));
     this.ui = new UI({
       root: uiRoot,
       settings: this.settings,
@@ -48,6 +55,7 @@ export class Game {
       renderer: this.gameRenderer.renderer,
       showFps: import.meta.env.DEV,
       lapCount: this.lapCount,
+      racerCount: this.racerCount,
       record: this.record,
       onReset: () => this.reset(),
     });
@@ -59,23 +67,29 @@ export class Game {
     this.reset();
   }
 
+  private createSim(): Sim {
+    const profiles = [this.settings.profile, ...AI_FIELD.map(() => ({ ...DEFAULT_PROFILE }))];
+    return new Sim({ track: this.track, profiles, ai: [null, ...AI_FIELD], seed: freshSeed(), lapCount: this.lapCount });
+  }
+
   reset(): void {
-    this.sim.reset();
+    this.sim = this.createSim();
     this.record.reset();
     this.ui.resetRace();
-    interpolatePose(this.sim, this.pose);
+    this.interpolateAll();
     this.fillTarget();
     snapChaseCamera(this.chase, this.target);
   }
 
   /** One frame. In the browser the loop calls it; tests and screenshots can call it by hand. */
   frame(frameSeconds: number): void {
-    const { sim, pose, chaseOut } = this;
-    sim.advance(frameSeconds, this.input.read(this.settings.autoPush));
+    const { sim, chaseOut } = this;
+    // The player's finish does not end the race: AI Racers keep going until all are home.
+    if (!this.allFinished()) sim.advance(frameSeconds, this.input.read(this.settings.autoPush));
     const eventCount = sim.drainEventsInto(this.events);
     const raceFinished = this.record.apply(this.events, eventCount);
 
-    interpolatePose(sim, pose);
+    this.interpolateAll();
     this.fillTarget();
     stepChaseCamera(this.chase, this.target, frameSeconds, this.activeTuning(), chaseOut);
     this.camera.position.set(chaseOut.x, chaseOut.y, chaseOut.z);
@@ -86,21 +100,30 @@ export class Game {
       this.camera.updateProjectionMatrix();
     }
 
-    const mine = playerRacer(sim);
-    this.racer.update(pose, mine, frameSeconds, chaseOut.x, chaseOut.z);
+    const { racers, time } = sim.state;
+    for (let i = 0; i < this.views.length; i++) this.views[i]!.update(this.poses[i]!, racers[i]!, time, frameSeconds, chaseOut.x, chaseOut.z);
     this.gameRenderer.render(this.scene);
-    this.ui.update(mine, sim.profile, this.events, eventCount, raceFinished, frameSeconds);
+    this.ui.update(sim, this.events, eventCount, raceFinished, frameSeconds);
+  }
+
+  private interpolateAll(): void {
+    for (let i = 0; i < this.poses.length; i++) interpolatePose(this.sim, i, this.poses[i]!);
+  }
+
+  private allFinished(): boolean {
+    for (const racer of this.sim.state.racers) if (racer.race.finishTime === null) return false;
+    return true;
   }
 
   private fillTarget(): void {
-    const { pose, target, sim } = this;
+    const { target, sim } = this;
+    const pose = this.poses[PLAYER_INDEX]!;
     // Follow the middle of the kid and the Tyre, along the Tyre's heading.
     target.x = (pose.kidX + pose.tyreX) / 2;
     target.z = (pose.kidZ + pose.tyreZ) / 2;
     target.heading = pose.tyreHeading;
-    const mine = playerRacer(sim);
-    target.speed = mine.tyre.speed;
-    target.boosting = mine.racer === "Boost";
+    target.speed = sim.player.tyre.speed;
+    target.boosting = sim.player.racer === "Boost";
   }
 
   private activeTuning(): CameraTuning {
@@ -110,4 +133,14 @@ export class Game {
     this.calmTuning.boostPullBack = 0;
     return this.calmTuning;
   }
+}
+
+/** The player's view (default colours, no tag), then one recoloured view with a name tag per AI Racer. */
+function createRacerViews(): RacerView[] {
+  const views = [new RacerView(createPlaceholderSprite())];
+  for (const name of AI_ROSTER) {
+    const { shirtColor, tyreColor } = AI_RACER_LOOKS[name];
+    views.push(new RacerView(createPlaceholderSprite(shirtColor), tyreColor, new NameTag(name, shirtColor)));
+  }
+  return views;
 }

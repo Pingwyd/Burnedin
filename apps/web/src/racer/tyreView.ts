@@ -13,8 +13,8 @@ const FULL_TURN = Math.PI * 2;
 export class TyreView {
   readonly object = new Group();
   private readonly roll = new Group();
-  private readonly material = new MeshLambertMaterial({ color: TYRE_LOOK.color });
-  private readonly baseColor = new Color(TYRE_LOOK.color);
+  private readonly material: MeshLambertMaterial;
+  private readonly baseColor: Color;
   private readonly wobbleColor = new Color(TYRE_LOOK.wobbleColor);
   private x = 0;
   private z = 0;
@@ -22,7 +22,9 @@ export class TyreView {
   private tilt = 0;
   private lift = 0;
 
-  constructor() {
+  constructor(color: number = TYRE_LOOK.color) {
+    this.material = new MeshLambertMaterial({ color });
+    this.baseColor = new Color(color);
     this.object.rotation.order = "YXZ";
     const ring = new Mesh(new TorusGeometry(R - TYRE_LOOK.tubeRadius, TYRE_LOOK.tubeRadius, TYRE_LOOK.radialSegments, TYRE_LOOK.tubularSegments), this.material);
     const spoke = new Mesh(

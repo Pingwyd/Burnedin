@@ -23,8 +23,8 @@ export interface CharacterSprite {
 
 const WHOLE_TEXTURE: SpriteFrame = { u: 0, v: 0, w: 1, h: 1 };
 
-/** A flat one-frame silhouette drawn on a canvas: head, torso, legs and an arm. No art assets. */
-export function createPlaceholderSprite(): CharacterSprite {
+/** A flat one-frame silhouette drawn on a canvas: head, torso, legs and an arm. No art assets. `bodyColor` is the shirt. */
+export function createPlaceholderSprite(bodyColor: string = KID_LOOK.bodyColor): CharacterSprite {
   const { textureWidth: w, textureHeight: h } = KID_LOOK;
   const canvas = document.createElement("canvas");
   canvas.width = w;
@@ -40,7 +40,7 @@ export function createPlaceholderSprite(): CharacterSprite {
   ctx.fillStyle = KID_LOOK.legColor;
   ctx.fillRect(cx - torsoW / 2, torsoBottom, torsoW * 0.45, h - torsoBottom);
   ctx.fillRect(cx + torsoW * 0.05, torsoBottom, torsoW * 0.45, h - torsoBottom);
-  ctx.fillStyle = KID_LOOK.bodyColor;
+  ctx.fillStyle = bodyColor;
   ctx.fillRect(cx - torsoW / 2, torsoTop, torsoW, torsoBottom - torsoTop);
   ctx.fillStyle = KID_LOOK.skinColor;
   ctx.beginPath();

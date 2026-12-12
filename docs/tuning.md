@@ -209,6 +209,14 @@ Colours are hex numbers; any value is safe. Keep the Racer and the track readabl
 | same `KID_LOOK` | `height`, `width`, placeholder colours, `bobHeight`, `bobStride`, `alphaCutoff` | Kid sprite size and the placeholder silhouette | height 1 to 1.6 |
 | same `STICK_LOOK` | `radius`, `color`, `handHeight`, `handReach` | Stick thickness and where the kid holds it | any |
 | same `SHADOW_LOOK` | `opacity`, `kidRadius`, `tyreRadius`, `tyreFallGrow`, `lift` | Blob shadows | opacity 0.15 to 0.6 |
+| `apps/web/src/config/aiRacers.ts` `AI_RACER_LOOKS` | `shirtColor` (CSS string), `tyreColor` (hex) per name | Shirt and Tyre colour of Chuka, Zara and Amara. Keep them clearly different from each other and from the player's orange shirt and black Tyre | any, but stay distinct and readable on the grey road |
+| same `AI_ROSTER` | names in sim `AI_FIELD` order | Display names (Chuka = easy, Zara = medium, Amara = tough); also used in the results table | one name per `AI_FIELD` entry (a test checks) |
+| same `PLAYER_NAME` | "You" | The player's name in the results table | text |
+| same `NAME_TAG` | `worldHeight`, `gapAboveKid` | Tag size (m) and gap above the kid's head | height 0.3 to 0.6, gap 0.05 to 0.3 |
+| same | `fullSizeDistance` | Closer than this (m) the tag stops growing on screen (capped size) | 6 to 14 |
+| same | `fadeStartDistance`, `hideDistance` | Tag fully visible up to the first, fades to hidden at the second (m) | fade 8 to 20, hide 20 to 40 (hide above fade) |
+| same | `minDistance`, `nearFullDistance` | Tag hidden closer than the first (m), fully visible from the second | min 1 to 2.5, near-full 2.5 to 5 |
+| same | `fontPx`, `fontFamily`, `paddingX/Y`, `dotRadius`, `dotGap`, colours, `renderOrder` | Tag texture (px) and look; the dot repeats the shirt colour | fontPx 28 to 56 |
 
 ## 7. Input and UI
 
@@ -228,6 +236,9 @@ Colours are hex numbers; any value is safe. Keep the Racer and the track readabl
 | `apps/web/src/style.css` `:root` | `--countdown-size` (120 px), `--countdown-top` (18%) | Size and height of the big 3-2-1-GO overlay. Keep it above the Racer (about 55% down) | 80 to 160 px; top 10% to 25% |
 | same | `.countdown.pop` / `@keyframes countpop` | Per-number scale-in (0.9 s). Off under reduced motion | any |
 | same | `RACE_UI.finishScreenDelayMs` | Pause between crossing the line and the finish screen opening | 0 to 2000 ms |
+| same | `RACE_UI.placeHighlightMs`, `RACE_TEXT.place/placeUp/placeDown` | How long the "2/4" place read-out stays highlighted (with a ▲/▼ arrow, dashed outline for a lost place; pop animation off under reduced motion) after it changes; its text | 600 to 2500 ms |
+| same | `RACE_TEXT.stillRacing` | Results-table cell for a Racer that has not finished | text |
+| `apps/web/src/style.css` `.racepos`, `.resultrow`, `.results` | padding, font size, grid columns, min-width | Place read-out and results table sizes | keep rows 24 px or taller; card must fit a 390 px-high landscape phone |
 | same | `RACE_UI.missedGateThrottleMs` | Minimum gap between "Missed checkpoint" toasts | 2000 to 10000 ms |
 | same | `RACE_UI.secondsPerMinute`, `hundredthsPerSecond` | Time format (m:ss.cc) | do not change |
 | same | `GATE_LOOK` (`postInset`, `postWidth`, `checkpointHeight`, `beamHeight`, `beamThickness`, colours, `groundLineWidth`) | Checkpoint gates: an arch plus a yellow ground line across the road | height 2 to 4 m, width 0.2 to 0.6 m |
