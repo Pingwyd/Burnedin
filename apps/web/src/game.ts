@@ -1,10 +1,14 @@
 import { AI_FIELD, createGreyboxTrack, DEFAULT_PROFILE, RACE_RULES, Sim, type SimEvent } from "@burnedin/sim";
 import type { PerspectiveCamera, Scene } from "three";
+import { addShake } from "./camera/cameraShake";
 import { createChaseCamera, snapChaseCamera, stepChaseCamera, type ChaseCameraOutput, type ChaseTarget } from "./camera/chaseCamera";
 import type { CameraTuning } from "./camera/cameraTuning";
 import { GameRenderer } from "./engine/gameRenderer";
 import { createCamera, createScene } from "./engine/createScene";
 import { InputState } from "./input";
+import { NO_SOUND, type SoundCue } from "./audio/soundCues";
+import { ContactFeedback } from "./feedback/contactFeedback";
+import { routeFeedbackEvents } from "./feedback/contactRouting";
 import { createPlaceholderSprite } from "./racer/characterSprite";
 import { AI_RACER_LOOKS, AI_ROSTER, PLAYER_INDEX } from "./config/aiRacers";
 import { freshSeed } from "./race/raceSeed";
@@ -43,11 +47,18 @@ export class Game {
   private readonly calmTuning: CameraTuning = { ...this.settings.camera };
   private readonly reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   private appliedFov = 0;
+  /** Sound hooks; the Audio lane replaces this with a real implementation. */
+  sound: SoundCue = NO_SOUND;
+  private readonly contactFeedback = new ContactFeedback(
+    this.poses,
+    { lowEffects: () => this.settings.lowEffects, reducedMotion: () => this.reducedMotion.matches },
+    { shake: (strength) => addShake(this.chase.shake, strength), flashEdges: (strength) => this.ui.flashEdges(strength) },
+  );
 
   constructor(gameRoot: HTMLElement, uiRoot: HTMLElement) {
     this.sim = this.createSim();
     this.gameRenderer = new GameRenderer(gameRoot, this.camera);
-    this.scene.add(createTrackWorld(this.track), ...this.views.map((v) => v.object));
+    this.scene.add(createTrackWorld(this.track), ...this.views.map((v) => v.object), this.contactFeedback.puffs.object);
     this.ui = new UI({
       root: uiRoot,
       settings: this.settings,
@@ -90,6 +101,7 @@ export class Game {
     const raceFinished = this.record.apply(this.events, eventCount);
 
     this.interpolateAll();
+    this.routeFeedback(this.events, eventCount);
     this.fillTarget();
     stepChaseCamera(this.chase, this.target, frameSeconds, this.activeTuning(), chaseOut);
     this.camera.position.set(chaseOut.x, chaseOut.y, chaseOut.z);
@@ -102,8 +114,20 @@ export class Game {
 
     const { racers, time } = sim.state;
     for (let i = 0; i < this.views.length; i++) this.views[i]!.update(this.poses[i]!, racers[i]!, time, frameSeconds, chaseOut.x, chaseOut.z);
+    this.contactFeedback.puffs.update(frameSeconds, this.pixelsPerUnit());
     this.gameRenderer.render(this.scene);
     this.ui.update(sim, this.events, eventCount, raceFinished, frameSeconds);
+  }
+
+  /** Sends events to puffs, shake and sound cues. Public so the dev hook can fire fake contacts. */
+  routeFeedback(events: readonly SimEvent[], count: number): void {
+    routeFeedbackEvents(events, count, this.contactFeedback, this.sound);
+  }
+
+  /** Pixels per world unit at distance 1 from the camera, for point sprites. */
+  private pixelsPerUnit(): number {
+    const halfFov = (this.camera.fov * Math.PI) / 360;
+    return this.gameRenderer.renderer.domElement.height / (2 * Math.tan(halfFov));
   }
 
   private interpolateAll(): void {

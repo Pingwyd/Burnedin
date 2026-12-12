@@ -5,6 +5,7 @@ import { toggleFullscreen } from "./fullscreen";
 export interface ToolbarHooks {
   onPushMode(auto: boolean): void;
   onFrameRate(cap: FrameRateCap): void;
+  onLowEffects(low: boolean): void;
   onReset(): void;
   onTuning(): void;
   onHelp(): void;
@@ -15,6 +16,8 @@ export class Toolbar {
   readonly root = el("div", "toolbar");
   private readonly auto = el("button", "", "Auto");
   private readonly manual = el("button", "", "Manual");
+  private readonly fxFull = el("button", "", "Full");
+  private readonly fxLow = el("button", "", "Low");
   private readonly rateButtons = new Map<FrameRateCap, HTMLElement>();
 
   constructor(hooks: ToolbarHooks) {
@@ -32,6 +35,11 @@ export class Toolbar {
       rates.append(b);
     }
 
+    const effects = el("div", "seg");
+    effects.append(el("span", "seglabel", "FX"), this.fxFull, this.fxLow);
+    tap(this.fxFull, () => hooks.onLowEffects(false));
+    tap(this.fxLow, () => hooks.onLowEffects(true));
+
     const icons = el("div", "icons");
     const buttons: [string, string, () => void][] = [
       ["↺", "Restart (R)", hooks.onReset],
@@ -46,12 +54,17 @@ export class Toolbar {
       tap(b, fn);
       icons.append(b);
     }
-    this.root.append(group, rates, icons);
+    this.root.append(group, rates, effects, icons);
   }
 
   setAutoPush(auto: boolean): void {
     this.auto.classList.toggle("on", auto);
     this.manual.classList.toggle("on", !auto);
+  }
+
+  setLowEffects(low: boolean): void {
+    this.fxFull.classList.toggle("on", !low);
+    this.fxLow.classList.toggle("on", low);
   }
 
   setFrameRate(cap: FrameRateCap): void {

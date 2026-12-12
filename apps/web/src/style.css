@@ -1,4 +1,5 @@
 :root {
+  --edgeflash-color: #ffb347;
   --bg: #14281d;
   --panel: rgba(12, 18, 16, 0.78);
   --line: rgba(255, 255, 255, 0.18);
@@ -126,6 +127,9 @@ button.fix.alert { background: #b3261e; border-color: #ffb4ab; animation: blink 
 .help h2 { margin: 0 0 8px; font-size: 18px; }
 .help td { padding: 3px 14px 3px 0; vertical-align: top; font-size: 13px; }
 .help p { color: var(--dim); font-size: 12px; margin: 8px 0 10px; }
+
+/* Reduced-motion stand-in for the bump shake: a soft tint around the edges only (the middle stays clear). */
+.edgeflash { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 40px 12px var(--edgeflash-color); }
 
 /* Portrait */
 .rotate { position: absolute; inset: 0; background: #0b130f; display: none; flex-direction: column; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; text-align: center; }

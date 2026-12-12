@@ -279,7 +279,30 @@ Colours are hex numbers; any value is safe. Keep the Racer and the track readabl
 | same | `GATE_LOOK` (`postInset`, `postWidth`, `checkpointHeight`, `beamHeight`, `beamThickness`, colours, `groundLineWidth`) | Checkpoint gates: an arch plus a yellow ground line across the road | height 2 to 4 m, width 0.2 to 0.6 m |
 | same | `GATE_LOOK` (`startHeight`, `startCells`, `startRows`, `startColorA/B`, `startPostColor`) | Start/finish line: taller arch with chequered beam and chequered road strip (different shape from Checkpoints, so not colour only) | `startCells` 6 to 20 (even); `startHeight` above `checkpointHeight` |
 | `apps/web/src/style.css` `:root` | `--racehud-height` (34), `--finish-button-height` (64), `--finish-button-width` (220) | Race strip height (toasts sit below it); "Race again" button size | button at least 48 px |
-| `apps/web/src/settings.ts` | `KEY`, signature | Saved Push mode, frame-rate cap, handling and camera values in the browser. Saved sliders reset automatically when the set of tunables changes | n/a |
+| `apps/web/src/settings.ts` | `KEY`, signature | Saved Push mode, frame-rate cap, low-effects switch, handling and camera values in the browser. Saved sliders reset automatically when the set of tunables changes | n/a |
+
+## 7b. Racer contact feedback (bumps and scrapes)
+
+File: `apps/web/src/config/contactFeedback.ts`. Routing is in `feedback/contactRouting.ts` (puffs for every Racer; shake, flash and sound cues for the player only). Sound is a no-op until the Audio lane fills in `SoundCue` (`audio/soundCues.ts`).
+
+| Setting | What it changes | Safe range |
+| --- | --- | --- |
+| `CONTACT_FEEDBACK.impactForFull` | Bump closing speed (m/s) that gives full-strength feedback; weaker bumps scale down linearly | 3 to 10 (sim `bumpMinImpact` is 0.5) |
+| `CONTACT_FEEDBACK.minStrength` | Weakest strength (0..1) a reported bump gets | 0.1 to 0.5 |
+| `CONTACT_FEEDBACK.scrapeStrength` | Strength of a scrape (kid vs Racer or wall). Keep below `minStrength` so a scrape is always lighter | 0.1 to 0.3 |
+| `DUST_PUFF.maxParticles` | Size of the fixed particle pool (one draw call). A full pool reuses its oldest particle. Raise only if puffs get cut short | 32 to 128 |
+| `DUST_PUFF.bumpCount`, `minCountShare` | Particles in a full-strength bump, and the share a weakest bump gets | count 6 to 24; share 0.2 to 0.6 |
+| `DUST_PUFF.scrapeCountShare` | Scrapes spawn this share of `bumpCount` (lighter puff) | 0.2 to 0.6 |
+| `DUST_PUFF.lowEffectsShare` | Low-effects setting (toolbar "FX: Low", saved in the browser): share of particles still spawned. 0 = no puffs | 0 to 0.5 |
+| `DUST_PUFF.size`, `minSizeShare`, `growth`, `sizeJitter` | Particle size (m, world), the share a weakest bump gets, growth over its life, random variation. Keep small: a puff must never hide the Racers or the road | size 0.2 to 0.5; growth 1 to 3 |
+| `DUST_PUFF.life`, `lifeJitter` | Seconds a particle lives, and its random variation | life 0.3 to 0.9 |
+| `DUST_PUFF.spread`, `minSpeedShare`, `rise`, `minRiseShare`, `drag`, `startHeight` | How fast the dust leaves the contact point (m/s), its upward drift, speed lost per second, start height (m) | spread 0.8 to 3; drag 1 to 6 |
+| `DUST_PUFF.alpha`, `color`, `fadeInShare`, `renderOrder` | Peak opacity (keep at or below 0.6 so the track stays readable), colour, fade-in share of life, draw order | alpha 0.3 to 0.6 |
+| `CAMERA_SHAKE.amplitude`, `maxAmplitude` | Shake size (m) of a full bump, and the cap when bumps pile up. Applied after the camera springs; off under reduced motion | 0.05 to 0.25; max 0.1 to 0.4 |
+| `CAMERA_SHAKE.frequencyX`, `frequencyY`, `verticalShare` | Shake rate (Hz) sideways and up, and the vertical share of the amplitude | 10 to 30 Hz; 0.3 to 1 |
+| `CAMERA_SHAKE.decayTime`, `cutoff` | Seconds for the shake to fall to 1/e (shorter = snappier); below this share of the cap it stops | 0.06 to 0.3; 0.005 to 0.05 |
+| `EDGE_FLASH.durationMs`, `maxOpacity`, `minOpacity` | Reduced-motion stand-in for shake: a quick edge tint for the player's own bumps | 120 to 400 ms; opacity 0.1 to 0.6 |
+| `apps/web/src/style.css` `:root` `--edgeflash-color`, `.edgeflash` | Edge flash colour and the blur/spread of the tint (never covers the middle of the screen) | any colour |
 
 ## 8. Build and dev
 

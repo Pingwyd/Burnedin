@@ -8,6 +8,7 @@ import { saveSettings, type Settings } from "../settings";
 import { ActionButtons } from "./actionButtons";
 import { CountdownOverlay } from "./countdownOverlay";
 import { el } from "./dom";
+import { EdgeFlash } from "./edgeFlash";
 import { showEventFeedback } from "./feedback";
 import { FinishScreen } from "./finishScreen";
 import { FpsMeter } from "./fpsMeter";
@@ -40,6 +41,7 @@ export class UI {
   private readonly buttons: ActionButtons;
   private readonly toolbar: Toolbar;
   private readonly toasts = new Toasts();
+  private readonly edgeFlash = new EdgeFlash();
   private readonly panel: TuningPanel;
   private readonly help = new HelpOverlay();
   private readonly fps: FpsMeter | null;
@@ -53,6 +55,7 @@ export class UI {
     this.toolbar = new Toolbar({
       onPushMode: (auto) => this.setPushMode(auto),
       onFrameRate: (cap) => this.setFrameRate(cap),
+      onLowEffects: (low) => this.setLowEffects(low),
       onReset: opts.onReset,
       onTuning: () => this.panel.toggle(),
       onHelp: () => this.help.toggle(),
@@ -62,10 +65,22 @@ export class UI {
     const rotate = el("div", "rotate");
     rotate.append(el("div", "", "Turn your phone sideways"), el("div", "sub", "Burnedin plays in landscape"));
 
-    opts.root.append(this.hud.root, this.raceHud.root, this.hud.warning, this.toolbar.root, createSteerPad(input), this.buttons.root, this.toasts.root, this.countdown.root, this.panel.root, this.help.root, this.finish.root, rotate);
+    opts.root.append(this.hud.root, this.raceHud.root, this.hud.warning, this.toolbar.root, createSteerPad(input), this.buttons.root, this.toasts.root, this.countdown.root, this.panel.root, this.help.root, this.finish.root, this.edgeFlash.root, rotate);
     if (this.fps) opts.root.append(this.fps.root);
     this.refreshPushMode();
     this.toolbar.setFrameRate(settings.frameRate);
+    this.toolbar.setLowEffects(settings.lowEffects);
+  }
+
+  /** Quick screen-edge flash for a player bump (reduced-motion stand-in for camera shake). */
+  flashEdges(strength: number): void {
+    this.edgeFlash.flash(strength);
+  }
+
+  setLowEffects(low: boolean): void {
+    this.opts.settings.lowEffects = low;
+    saveSettings(this.opts.settings);
+    this.toolbar.setLowEffects(low);
   }
 
   setFrameRate(cap: FrameRateCap): void {
