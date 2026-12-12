@@ -1,9 +1,9 @@
 import type { SimEvent } from "@burnedin/sim";
-import type { PlayerRacer } from "./playerRacer";
+import type { RacerSim } from "@burnedin/sim";
 import { describe, expect, it } from "vitest";
 import { currentLap, formatTime, lapClock, RaceRecord } from "./raceRecord";
 
-const raceState = (lap: number, time: number, lapStartTime: number, finishTime: number | null = null): PlayerRacer => ({ time, race: { lap, lapStartTime, finishTime } }) as unknown as PlayerRacer;
+const racer = (lap: number, lapStartTime: number, finishTime: number | null = null): RacerSim => ({ race: { lap, lapStartTime, finishTime } }) as unknown as RacerSim;
 
 describe("formatTime", () => {
   it("formats minutes, seconds and hundredths", () => {
@@ -18,13 +18,13 @@ describe("formatTime", () => {
 
 describe("currentLap / lapClock", () => {
   it("shows the Lap being run and clamps at the end", () => {
-    expect(currentLap(raceState(0, 0, 0), 2)).toBe(1);
-    expect(currentLap(raceState(1, 30, 20), 2)).toBe(2);
-    expect(currentLap(raceState(2, 50, 40, 50), 2)).toBe(2);
+    expect(currentLap(racer(0, 0), 2)).toBe(1);
+    expect(currentLap(racer(1, 20), 2)).toBe(2);
+    expect(currentLap(racer(2, 40, 50), 2)).toBe(2);
   });
   it("measures from the Lap start and freezes at the finish", () => {
-    expect(lapClock(raceState(1, 30, 20))).toBeCloseTo(10);
-    expect(lapClock(raceState(2, 99, 40, 50))).toBeCloseTo(10);
+    expect(lapClock(racer(1, 20), 30)).toBeCloseTo(10);
+    expect(lapClock(racer(2, 40, 50), 99)).toBeCloseTo(10);
   });
 });
 
@@ -41,6 +41,14 @@ describe("RaceRecord", () => {
     const r = new RaceRecord();
     r.apply([lap(1, 40), { type: "raceFinished", time: 1, racer: 0 }], 1);
     expect(r.bestLap).toBe(40);
+    expect(r.totalTime).toBeNull();
+  });
+  it("ignores other Racers' events", () => {
+    const r = new RaceRecord();
+    const aiLap: SimEvent = { type: "lapCompleted", lap: 1, lapTime: 5, racer: 2 };
+    const aiFinish: SimEvent = { type: "raceFinished", time: 20, racer: 1 };
+    expect(r.apply([aiLap, aiFinish], 2)).toBe(false);
+    expect(r.bestLap).toBeNull();
     expect(r.totalTime).toBeNull();
   });
   it("forgets everything on reset", () => {

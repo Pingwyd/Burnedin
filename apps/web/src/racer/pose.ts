@@ -19,9 +19,11 @@ function lerpAngle(from: number, to: number, t: number): number {
   return from + wrapAngle(to - from) * t;
 }
 
-/** Blend the previous and latest sim step by `sim.alpha`. Writes into `out` (no allocation). */
-export function interpolatePose(sim: Sim, out: Pose): Pose {
-  const { prev, player: state, alpha } = sim;
+/** Blend the previous and latest sim step of Racer `index` by `sim.alpha`. Writes into `out` (no allocation). */
+export function interpolatePose(sim: Sim, index: number, out: Pose): Pose {
+  const prev = sim.prevPoses[index]!;
+  const state = sim.state.racers[index]!;
+  const { alpha } = sim;
   const t = Math.min(1, Math.max(0, alpha));
   out.kidX = prev.kidX + (state.kid.x - prev.kidX) * t;
   out.kidZ = prev.kidY + (state.kid.y - prev.kidY) * t;

@@ -1,6 +1,6 @@
-import type { SimEvent } from "@burnedin/sim";
-import type { PlayerRacer } from "./playerRacer";
+import type { RacerSim, SimEvent } from "@burnedin/sim";
 import { RACE_TEXT, RACE_UI } from "../config/race";
+import { isPlayerEvent } from "./playerEvents";
 
 /** "m:ss.cc"; a missing time shows the placeholder. */
 export function formatTime(seconds: number | null): string {
@@ -14,14 +14,14 @@ export function formatTime(seconds: number | null): string {
 }
 
 /** The Lap being run, 1-based, clamped to the Lap count once the race is over. */
-export function currentLap(state: PlayerRacer, lapCount: number): number {
-  return Math.min(state.race.lap + 1, lapCount);
+export function currentLap(racer: RacerSim, lapCount: number): number {
+  return Math.min(racer.race.lap + 1, lapCount);
 }
 
 /** Seconds in the current Lap; frozen at the finish. */
-export function lapClock(state: PlayerRacer): number {
-  const end = state.race.finishTime ?? state.time;
-  return Math.max(0, end - state.race.lapStartTime);
+export function lapClock(racer: RacerSim, time: number): number {
+  const end = racer.race.finishTime ?? time;
+  return Math.max(0, end - racer.race.lapStartTime);
 }
 
 /** Best Lap and finish time of the current race, collected from sim events. */
@@ -39,6 +39,7 @@ export class RaceRecord {
     let finished = false;
     for (let i = 0; i < count; i++) {
       const e = events[i]!;
+      if (!isPlayerEvent(e)) continue;
       if (e.type === "lapCompleted") this.bestLap = this.bestLap === null ? e.lapTime : Math.min(this.bestLap, e.lapTime);
       else if (e.type === "raceFinished") {
         this.totalTime = e.time;

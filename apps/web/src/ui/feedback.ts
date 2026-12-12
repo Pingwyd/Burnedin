@@ -1,6 +1,7 @@
 import type { SimEvent } from "@burnedin/sim";
 import { RACE_TEXT, RACE_UI } from "../config/race";
 import { UI_CONFIG } from "../config/ui";
+import { isPlayerEvent } from "../race/playerEvents";
 import type { Toasts } from "./toasts";
 
 const COLLISION_TEXT = { wall: "Wall!", pothole: "Pothole!", stone: "Stone!", bump: "Speed bump!" } as const;
@@ -10,6 +11,7 @@ const METER_TEXT = { cleanCorner: "Clean corner! +Boost", nearMiss: "Near miss! 
 export function showEventFeedback(events: readonly SimEvent[], count: number, lapCount: number, toasts: Toasts): void {
   for (let i = 0; i < count; i++) {
     const e = events[i]!;
+    if (!isPlayerEvent(e)) continue;
     switch (e.type) {
       case "meterGain":
         toasts.show(METER_TEXT[e.reason], "good");

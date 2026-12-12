@@ -1,5 +1,4 @@
-import type { StatProfile } from "@burnedin/sim";
-import type { PlayerRacer } from "../race/playerRacer";
+import type { RacePhase, RacerSim, StatProfile } from "@burnedin/sim";
 import type { InputState } from "../input";
 import { el, hold } from "./dom";
 
@@ -28,9 +27,9 @@ export class ActionButtons {
     this.push.textContent = auto ? "AUTO" : "PUSH";
   }
 
-  update(state: PlayerRacer, profile: StatProfile): void {
+  update(state: RacerSim, phase: RacePhase, profile: StatProfile): void {
     // The sim ignores input until Go, so the controls look idle meanwhile.
-    this.root.classList.toggle("idle", state.phase === "Countdown");
+    this.root.classList.toggle("idle", phase === "Countdown");
     const wobbling = state.racer === "Wobble";
     this.fix.classList.toggle("alert", wobbling);
     this.fix.textContent = wobbling ? "FIX!" : "FIX";

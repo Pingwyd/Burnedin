@@ -1,9 +1,9 @@
-import type { SimEvent, StatProfile } from "@burnedin/sim";
-import type { PlayerRacer } from "../race/playerRacer";
+import type { Sim, SimEvent } from "@burnedin/sim";
 import type { WebGLRenderer } from "three";
 import type { RaceRecord } from "../race/raceRecord";
 import type { FrameRateCap } from "../config/frameRate";
 import type { InputState } from "../input";
+import { PLAYER_INDEX } from "../config/aiRacers";
 import { saveSettings, type Settings } from "../settings";
 import { ActionButtons } from "./actionButtons";
 import { CountdownOverlay } from "./countdownOverlay";
@@ -26,6 +26,7 @@ export interface UIOptions {
   renderer: WebGLRenderer;
   showFps: boolean;
   lapCount: number;
+  racerCount: number;
   record: RaceRecord;
   onReset(): void;
 }
@@ -46,7 +47,7 @@ export class UI {
   constructor(private readonly opts: UIOptions) {
     const { settings, input } = opts;
     this.raceHud = new RaceHud(opts.lapCount, opts.record);
-    this.finish = new FinishScreen(opts.record, opts.onReset);
+    this.finish = new FinishScreen(opts.record, opts.racerCount, opts.onReset);
     this.buttons = new ActionButtons(input);
     this.panel = new TuningPanel(settings, this.toasts);
     this.toolbar = new Toolbar({
@@ -90,17 +91,20 @@ export class UI {
   /** A new race starts: close the finish screen. */
   resetRace(): void {
     this.finish.hide();
+    this.raceHud.reset();
     this.countdown.reset();
   }
 
   /** `count` is how many entries of `events` are fresh; the rest of the reused buffer is stale. */
-  update(state: PlayerRacer, profile: StatProfile, events: readonly SimEvent[], count: number, raceFinished: boolean, frameSeconds: number): void {
-    this.hud.update(state);
-    this.raceHud.update(state);
+  update(sim: Sim, events: readonly SimEvent[], count: number, raceFinished: boolean, frameSeconds: number): void {
+    const { player, state } = sim;
+    this.hud.update(player);
+    this.raceHud.update(player, state.time, sim.positions()[PLAYER_INDEX]!, sim.racerCount);
     this.countdown.update(state.phase, state.countdownRemaining, events, count);
-    this.buttons.update(state, profile);
+    this.buttons.update(player, state.phase, sim.profile);
     showEventFeedback(events, count, this.opts.lapCount, this.toasts);
     if (raceFinished) this.finish.show();
+    this.finish.update(sim.order(), state.racers);
     this.fps?.frame(frameSeconds);
   }
 
