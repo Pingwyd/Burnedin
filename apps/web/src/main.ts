@@ -3,8 +3,9 @@ import { installAudio } from "./audio/audioSetup";
 import { Game } from "./game";
 
 const game = new Game(document.getElementById("game")!, document.getElementById("ui")!);
-const audio = installAudio(game.settings);
+const audio = installAudio(game.settings, window, () => game.refreshSettingsScreen());
 game.sound = audio.cues;
+game.audio = { suspend: () => audio.engine.suspend(), resume: () => audio.engine.resume(), applySettings: audio.applySettings };
 game.start();
 
 if (import.meta.env.DEV) {
