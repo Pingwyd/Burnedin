@@ -43,6 +43,14 @@ describe("RaceRecord", () => {
     expect(r.bestLap).toBe(40);
     expect(r.totalTime).toBeNull();
   });
+  it("ignores other Racers' events", () => {
+    const r = new RaceRecord();
+    const aiLap: SimEvent = { type: "lapCompleted", lap: 1, lapTime: 5, racer: 2 };
+    const aiFinish: SimEvent = { type: "raceFinished", time: 20, racer: 1 };
+    expect(r.apply([aiLap, aiFinish], 2)).toBe(false);
+    expect(r.bestLap).toBeNull();
+    expect(r.totalTime).toBeNull();
+  });
   it("forgets everything on reset", () => {
     const r = new RaceRecord();
     r.apply([lap(1, 40)], 1);

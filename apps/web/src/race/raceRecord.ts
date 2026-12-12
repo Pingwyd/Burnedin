@@ -1,6 +1,7 @@
 import type { SimEvent } from "@burnedin/sim";
 import type { PlayerRacer } from "./playerRacer";
 import { RACE_TEXT, RACE_UI } from "../config/race";
+import { isPlayerEvent } from "./playerEvents";
 
 /** "m:ss.cc"; a missing time shows the placeholder. */
 export function formatTime(seconds: number | null): string {
@@ -39,6 +40,7 @@ export class RaceRecord {
     let finished = false;
     for (let i = 0; i < count; i++) {
       const e = events[i]!;
+      if (!isPlayerEvent(e)) continue;
       if (e.type === "lapCompleted") this.bestLap = this.bestLap === null ? e.lapTime : Math.min(this.bestLap, e.lapTime);
       else if (e.type === "raceFinished") {
         this.totalTime = e.time;
