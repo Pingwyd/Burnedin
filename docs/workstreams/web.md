@@ -70,3 +70,11 @@ Measure on a real phone over the LAN (FPS readout is on in `pnpm dev`), then plu
 
 ## Suggested next task (after AI Racers)
 Racer bumping visuals once Core adds `racerContact` (event filtering is already in place), then measure on a real phone, then the sprite sheet for the kid.
+
+## Mini map
+- `ui/miniMap.ts` (`MiniMap`, behind `MiniMapView`): two stacked 2D canvases in a `.minimap` box. The road, start/finish bar are drawn once to the back canvas (and again on resize via ResizeObserver); each frame only the front canvas is cleared and the icons redrawn from `interpolatePose` (no allocation). Chose 2D canvas over a Three.js inset: no extra draw calls or depth buffer on budget phones; measured about 0.01 ms per `ui.update`.
+- `ui/miniMapMath.ts` (pure, tested): `boundsOf`, `fitTransform` (uniform scale, padding, centred, no flip so headings keep their angle), `worldToMap`, `iconAlpha` (Lost Tyre / Recovering: gentle blink, steady dim under reduced motion). Look in `config/miniMap.ts`.
+- Placement: appended to the bottom of the `.hud` column (top-left), so it can never overlap the read-outs above it; box is `--minimap-size` (21vh, 84 to 200 px). Fixed orientation, whole Track always visible. Player = outlined yellow arrow drawn last; AI = shirt-colour dot with white outline and initial; player's next Checkpoint = yellow ring.
+- Setting: `Settings.miniMap` (default on), toolbar "Map On/Off" row. `UI` now takes `track` in `UIOptions` (one line in `game.ts`).
+- Gotchas: at the start grid all four Racers are within a few metres, so on the map the player's arrow covers the AI dots until they spread. The toolbar is now 4 rows (about 215 px at 844x390); bottom-right action buttons still clear it.
+- Suggested next: measure on a real phone; consider placing the map in the toolbar-free top-right if the HUD stats grow.
