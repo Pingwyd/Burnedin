@@ -57,4 +57,36 @@ describe("InputState keyboard mapping", () => {
     expect(r.boost).toBe(false);
     expect(r.steer).toBe(0);
   });
+  it("releaseAll (used on pause) clears held Boost, steer and latched presses", () => {
+    const input = new InputState();
+    key("keydown", "Space");
+    key("keydown", "KeyD");
+    input.touchBoost = true;
+    input.pressCorrect();
+    input.releaseAll();
+    const r = input.read(true);
+    expect(r.boost).toBe(false);
+    expect(r.steer).toBe(0);
+    expect(r.correct).toBe(false);
+  });
+  it("while game keys are off, only the pause key does anything", () => {
+    const input = new InputState();
+    const commands: string[] = [];
+    input.onCommand = (c) => commands.push(c);
+    input.gameKeysEnabled = false;
+    key("keydown", "Space");
+    key("keydown", "KeyR");
+    expect(input.read(true).boost).toBe(false);
+    key("keydown", "Escape");
+    key("keydown", "KeyP");
+    expect(commands).toEqual(["togglePause", "togglePause"]);
+  });
+  it("Escape and P both send the pause command", () => {
+    const input = new InputState();
+    const commands: string[] = [];
+    input.onCommand = (c) => commands.push(c);
+    key("keydown", "Escape");
+    key("keydown", "KeyP");
+    expect(commands).toEqual(["togglePause", "togglePause"]);
+  });
 });

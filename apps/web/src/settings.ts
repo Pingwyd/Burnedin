@@ -1,5 +1,7 @@
 import { DEFAULT_PROFILE, mergeProfile, PROFILE_KEYS, type StatProfile } from "@burnedin/sim";
 import { DEFAULT_FRAME_RATE, isFrameRateCap, type FrameRateCap } from "./config/frameRate";
+import { DEFAULT_REDUCED_MOTION, type ReducedMotionPref } from "./config/accessibility";
+import { reducedMotionOf } from "./accessibility/motionPreference";
 import { CAMERA_TUNING_KEYS, DEFAULT_CAMERA_TUNING, mergeCameraTuning, type CameraTuning } from "./camera/cameraTuning";
 
 export interface Settings {
@@ -9,6 +11,9 @@ export interface Settings {
   lowEffects: boolean;
   /** Show the mini map overlay. */
   miniMap: boolean;
+  /** Show the FPS / draw-call readout. Defaults to on in dev builds only. */
+  showFps: boolean;
+  reducedMotion: ReducedMotionPref;
   profile: StatProfile;
   camera: CameraTuning;
 }
@@ -17,21 +22,38 @@ const KEY = "burnedin.web.v1";
 /** Saved tuning is dropped if the set of tunables changes, so stale values never linger. */
 const SIGNATURE = [...PROFILE_KEYS, "|", ...CAMERA_TUNING_KEYS].join(",");
 
-function defaults(): Settings {
-  return { autoPush: true, frameRate: DEFAULT_FRAME_RATE, lowEffects: false, miniMap: true, profile: { ...DEFAULT_PROFILE }, camera: { ...DEFAULT_CAMERA_TUNING } };
+/** The player-facing settings only (everything except the dev tuning values). */
+type Preferences = Omit<Settings, "profile" | "camera">;
+
+function defaultPreferences(): Preferences {
+  return { autoPush: true, frameRate: DEFAULT_FRAME_RATE, lowEffects: false, miniMap: true, showFps: import.meta.env.DEV, reducedMotion: DEFAULT_REDUCED_MOTION };
 }
 
-function frameRateOf(value: unknown): FrameRateCap {
-  return isFrameRateCap(value) ? value : DEFAULT_FRAME_RATE;
+function defaults(): Settings {
+  return { ...defaultPreferences(), profile: { ...DEFAULT_PROFILE }, camera: { ...DEFAULT_CAMERA_TUNING } };
+}
+
+/** Reads each saved preference, falling back to its default, so saves from older versions still load. */
+function preferencesOf(saved: Record<string, unknown>): Preferences {
+  const d = defaultPreferences();
+  return {
+    autoPush: saved.autoPush !== false,
+    frameRate: isFrameRateCap(saved.frameRate) ? saved.frameRate : d.frameRate,
+    lowEffects: saved.lowEffects === true,
+    miniMap: saved.miniMap !== false,
+    showFps: typeof saved.showFps === "boolean" ? saved.showFps : d.showFps,
+    reducedMotion: reducedMotionOf(saved.reducedMotion, d.reducedMotion),
+  };
 }
 
 export function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return defaults();
-    const saved = JSON.parse(raw) as Partial<{ autoPush: boolean; frameRate: unknown; lowEffects: boolean; miniMap: unknown; profile: Record<string, unknown>; camera: Record<string, unknown>; sig: string }>;
-    if (saved.sig !== SIGNATURE) return { ...defaults(), autoPush: saved.autoPush !== false, frameRate: frameRateOf(saved.frameRate), lowEffects: saved.lowEffects === true, miniMap: saved.miniMap !== false };
-    return { autoPush: saved.autoPush !== false, frameRate: frameRateOf(saved.frameRate), lowEffects: saved.lowEffects === true, miniMap: saved.miniMap !== false, profile: mergeProfile(saved.profile), camera: mergeCameraTuning(saved.camera) };
+    const saved = JSON.parse(raw) as Record<string, unknown>;
+    const preferences = preferencesOf(saved);
+    if (saved.sig !== SIGNATURE) return { ...defaults(), ...preferences };
+    return { ...preferences, profile: mergeProfile(saved.profile as Record<string, unknown>), camera: mergeCameraTuning(saved.camera as Record<string, unknown>) };
   } catch {
     return defaults();
   }
@@ -39,7 +61,8 @@ export function loadSettings(): Settings {
 
 export function saveSettings(s: Settings): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ autoPush: s.autoPush, frameRate: s.frameRate, lowEffects: s.lowEffects, miniMap: s.miniMap, profile: s.profile, camera: s.camera, sig: SIGNATURE }));
+    const { profile, camera, ...preferences } = s;
+    localStorage.setItem(KEY, JSON.stringify({ ...preferences, profile, camera, sig: SIGNATURE }));
   } catch {
     // Storage can be unavailable (private mode); settings just will not persist.
   }

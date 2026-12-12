@@ -12,7 +12,8 @@ export const KEY_BINDINGS = {
   boost: ["Space"],
   correct: ["ShiftLeft", "ShiftRight", "ArrowDown", "KeyS"],
   /** One-shot commands. */
-  pushMode: ["KeyP"],
+  /** One "toggle pause" action (a gamepad Start button can map to it later). Esc: pause, resume, or back out of help / settings. */
+  togglePause: ["Escape", "KeyP"],
   reset: ["KeyR"],
   panel: ["KeyT"],
 } as const;
