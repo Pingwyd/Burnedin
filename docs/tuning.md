@@ -281,6 +281,16 @@ Colours are hex numbers; any value is safe. Keep the Racer and the track readabl
 | `apps/web/src/style.css` `:root` | `--racehud-height` (34), `--finish-button-height` (64), `--finish-button-width` (220) | Race strip height (toasts sit below it); "Race again" button size | button at least 48 px |
 | `apps/web/src/settings.ts` | `KEY`, signature | Saved Push mode, frame-rate cap, handling and camera values in the browser. Saved sliders reset automatically when the set of tunables changes | n/a |
 
+## 7b. Racer contact feedback (bumps and scrapes)
+
+File: `apps/web/src/config/contactFeedback.ts`. Routing is in `feedback/contactRouting.ts` (puffs for every Racer; shake, flash and sound cues for the player only). Sound is a no-op until the Audio lane fills in `SoundCue` (`audio/soundCues.ts`).
+
+| Setting | What it changes | Safe range |
+| --- | --- | --- |
+| `CONTACT_FEEDBACK.impactForFull` | Bump closing speed (m/s) that gives full-strength feedback; weaker bumps scale down linearly | 3 to 10 (sim `bumpMinImpact` is 0.5) |
+| `CONTACT_FEEDBACK.minStrength` | Weakest strength (0..1) a reported bump gets | 0.1 to 0.5 |
+| `CONTACT_FEEDBACK.scrapeStrength` | Strength of a scrape (kid vs Racer or wall). Keep below `minStrength` so a scrape is always lighter | 0.1 to 0.3 |
+
 ## 8. Build and dev
 
 | File | Setting | What it changes |
