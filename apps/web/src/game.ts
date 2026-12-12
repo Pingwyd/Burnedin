@@ -56,6 +56,7 @@ export class Game {
       showFps: import.meta.env.DEV,
       lapCount: this.lapCount,
       racerCount: this.racerCount,
+      track: this.track,
       record: this.record,
       onReset: () => this.reset(),
     });

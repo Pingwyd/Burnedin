@@ -5,6 +5,7 @@ import { toggleFullscreen } from "./fullscreen";
 export interface ToolbarHooks {
   onPushMode(auto: boolean): void;
   onFrameRate(cap: FrameRateCap): void;
+  onMiniMap(visible: boolean): void;
   onReset(): void;
   onTuning(): void;
   onHelp(): void;
@@ -15,6 +16,8 @@ export class Toolbar {
   readonly root = el("div", "toolbar");
   private readonly auto = el("button", "", "Auto");
   private readonly manual = el("button", "", "Manual");
+  private readonly mapOn = el("button", "", "On");
+  private readonly mapOff = el("button", "", "Off");
   private readonly rateButtons = new Map<FrameRateCap, HTMLElement>();
 
   constructor(hooks: ToolbarHooks) {
@@ -32,6 +35,11 @@ export class Toolbar {
       rates.append(b);
     }
 
+    const map = el("div", "seg");
+    map.append(el("span", "seglabel", "Map"), this.mapOn, this.mapOff);
+    tap(this.mapOn, () => hooks.onMiniMap(true));
+    tap(this.mapOff, () => hooks.onMiniMap(false));
+
     const icons = el("div", "icons");
     const buttons: [string, string, () => void][] = [
       ["↺", "Restart (R)", hooks.onReset],
@@ -46,12 +54,17 @@ export class Toolbar {
       tap(b, fn);
       icons.append(b);
     }
-    this.root.append(group, rates, icons);
+    this.root.append(group, rates, map, icons);
   }
 
   setAutoPush(auto: boolean): void {
     this.auto.classList.toggle("on", auto);
     this.manual.classList.toggle("on", !auto);
+  }
+
+  setMiniMap(visible: boolean): void {
+    this.mapOn.classList.toggle("on", visible);
+    this.mapOff.classList.toggle("on", !visible);
   }
 
   setFrameRate(cap: FrameRateCap): void {
