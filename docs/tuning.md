@@ -263,8 +263,8 @@ Colours are hex numbers; any value is safe. Keep the Racer and the track readabl
 | same | `fpsRepaintMs`, `fpsSmoothing` | Dev FPS readout (shown in `pnpm dev` only) | any |
 | `apps/web/src/style.css` `:root` | `--touch-min` (48), `--steer-pad-height` (96), `--steer-pad-width`, `--push-size` (104), `--push-auto-size` (84), `--boost-size` (80), `--fix-size` (72), `--hud-width` (270) | Touch target and HUD sizes. Keep every tappable target at 48 px or more | 48 px and up |
 | same | other `:root` colour variables | HUD colours (state is never colour only: it also has text) | any |
-| `apps/web/src/config/keyBindings.ts` | `KEY_BINDINGS`, `PREVENT_DEFAULT_KEYS` | All keyboard bindings in one table (`KeyboardEvent.code`). Test checks no key is bound twice. Push = W / Up (manual mode only), Boost = Space (hold) | any free keys; keep Boost off keys held to "go faster" |
-| `apps/web/src/config/frameRate.ts` | `FRAME_RATE_OPTIONS` (value, label, fps), `DEFAULT_FRAME_RATE` | Player frame-rate cap choices in the toolbar (Max / 60 / 30). `fps: 0` means draw every display refresh. Add an entry to offer another cap | fps 0, or 20 to 120; default `"max"` |
+| `apps/web/src/config/keyBindings.ts` | `KEY_BINDINGS`, `PREVENT_DEFAULT_KEYS` | All keyboard bindings in one table (`KeyboardEvent.code`). Test checks no key is bound twice. Push = W / Up (manual mode only), Boost = Space (hold), Pause = Esc or P (Push mode moved to the settings screen, so P is free) | any free keys; keep Boost off keys held to "go faster" |
+| `apps/web/src/config/frameRate.ts` | `FRAME_RATE_OPTIONS` (value, label, fps), `DEFAULT_FRAME_RATE` | Player frame-rate cap choices in the settings screen (Max / 60 / 30). `fps: 0` means draw every display refresh. Add an entry to offer another cap | fps 0, or 20 to 120; default `"max"` |
 | same | `FRAME_PACING.earlyToleranceMs`, `stallIntervals` | Pacing: how early a rAF callback may arrive and still draw (jitter); after a gap of this many cap intervals the schedule restarts | 0.5 to 3 ms; 2 to 10 |
 | `apps/web/src/config/race.ts` `RACE_TEXT` | every Circuit Race string (Lap label, toasts "Checkpoint", "Lap 2!", "Final lap!", "Missed checkpoint: go back", finish screen, "Race again") | Wording. Keep it short: toasts sit over the track | short phrases |
 | same | `RACE_UI.goFlashMs`, `RACE_TEXT.go`, `RACE_TEXT.getReady` | How long "GO!" stays up after the race starts; the "GO!" text; the HUD state label shown during the countdown | 400 to 1500 ms |
@@ -287,8 +287,21 @@ Colours are hex numbers; any value is safe. Keep the Racer and the track readabl
 | same | `aiRadius`, `aiOutlineColor`, `aiOutlineWidth`, `aiLetterColor`, `aiFont` | AI Racer dots (shirt colour from `config/aiRacers.ts`, plus their initial and a white outline so colour is not the only cue) | radius 4 to 8 px |
 | same | `playerLength`, `playerHalfWidth`, `playerFill`, outline settings, `playerNotch` | Player arrow (larger than AI dots, outlined, points along the heading) | length 12 to 22 px; keep larger than `2 * aiRadius` |
 | same | `fade.dimAlpha`, `fade.blinkAlpha`, `fade.blinkHz` | Icon while Lost Tyre / Recovering: steady `dimAlpha` under reduced motion, otherwise a gentle blink between `blinkAlpha` and `dimAlpha` | alpha 0.2 to 0.7; 0.5 to 2 Hz |
-| `apps/web/src/settings.ts` `Settings.miniMap` | default `true` | Mini map on/off (toolbar "Map On / Off", saved with the other settings) | true / false |
-| `apps/web/src/settings.ts` | `KEY`, signature | Saved Push mode, frame-rate cap, low-effects switch, mini map switch, handling and camera values in the browser. Saved sliders reset automatically when the set of tunables changes | n/a |
+| `apps/web/src/settings.ts` `Settings.miniMap` | default `true` | Mini map on/off (settings screen, saved with the other settings) | true / false |
+| `apps/web/src/settings.ts` | `KEY`, signature | Saved Push mode, frame-rate cap, low-effects switch, mini map switch, FPS meter switch, reduced-motion choice, handling and camera values in the browser. New keys have defaults, so old saves still load. Saved sliders reset automatically when the set of tunables changes | n/a |
+
+## 7c. Pause menu and settings screen
+
+| File | Setting | What it changes | Safe range |
+| --- | --- | --- | --- |
+| `apps/web/src/config/pauseUi.ts` `PAUSE_CONFIG` | `resumeCountSteps`, `resumeStepMs` | Resume behaviour. `0` (default) resumes straight away; `3` shows a 3-2-1 count first (game still frozen), `resumeStepMs` per number | steps 0 to 5; 500 to 1000 ms |
+| same | `PAUSE_TEXT` | Pause menu and toolbar button wording / accessible names | short phrases |
+| same | `SETTINGS_TEXT` | Settings screen title, group names, row labels, one-line help and option labels. Add an option by adding an entry to a row's `options` | short phrases |
+| `apps/web/src/config/accessibility.ts` | `DEFAULT_REDUCED_MOTION`, `REDUCED_MOTION_CLASS` | Reduced motion default ("system" follows the device; "on"; "off") and the class on `<html>` that `style.css` keys off | n/a |
+| `apps/web/src/settings.ts` | `showFps` default | FPS meter default: on in dev builds, off in production builds | true / false |
+| `apps/web/src/game.ts` | `MAX_FRAME_SECONDS` (0.1) | Longest frame the sim is shown (a stall is shortened) | 0.05 to 0.25 s |
+| `apps/web/src/style.css` `:root` | `--pause-button-size` (56), `--pause-resume-height` (72), `--pause-card-width` (320), `--settings-card-width` (760), `--setting-button-min-width` (72) | Pause button in the top-right corner; the big Resume button; pause card; settings card; width of each setting choice. Keep every tappable target at 48 px or more | pause button 48 to 72 px; the settings card must fit 844 x 390 (it scrolls) |
+| `apps/web/src/style.css` | `.pausemenu`, `.settings` background alpha (0.6 / 0.78) | How strongly the scene is dimmed behind the menus | 0.4 to 0.9 |
 
 ## 7b. Racer contact feedback (bumps and scrapes)
 
@@ -302,7 +315,7 @@ File: `apps/web/src/config/contactFeedback.ts`. Routing is in `feedback/contactR
 | `DUST_PUFF.maxParticles` | Size of the fixed particle pool (one draw call). A full pool reuses its oldest particle. Raise only if puffs get cut short | 32 to 128 |
 | `DUST_PUFF.bumpCount`, `minCountShare` | Particles in a full-strength bump, and the share a weakest bump gets | count 6 to 24; share 0.2 to 0.6 |
 | `DUST_PUFF.scrapeCountShare` | Scrapes spawn this share of `bumpCount` (lighter puff) | 0.2 to 0.6 |
-| `DUST_PUFF.lowEffectsShare` | Low-effects setting (toolbar "FX: Low", saved in the browser): share of particles still spawned. 0 = no puffs | 0 to 0.5 |
+| `DUST_PUFF.lowEffectsShare` | Low-effects setting (settings screen "Effects: Low", saved in the browser): share of particles still spawned. 0 = no puffs | 0 to 0.5 |
 | `DUST_PUFF.size`, `minSizeShare`, `growth`, `sizeJitter` | Particle size (m, world), the share a weakest bump gets, growth over its life, random variation. Keep small: a puff must never hide the Racers or the road | size 0.2 to 0.5; growth 1 to 3 |
 | `DUST_PUFF.life`, `lifeJitter` | Seconds a particle lives, and its random variation | life 0.3 to 0.9 |
 | `DUST_PUFF.spread`, `minSpeedShare`, `rise`, `minRiseShare`, `drag`, `startHeight` | How fast the dust leaves the contact point (m/s), its upward drift, speed lost per second, start height (m) | spread 0.8 to 3; drag 1 to 6 |

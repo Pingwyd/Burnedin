@@ -48,10 +48,10 @@ The game is greybox: plain materials, a placeholder kid sprite. The camera is a 
 | Push (manual mode) | W / Up, tap on the beat (Auto mode: not needed) | PUSH button |
 | Boost (hold, spends the Boost meter) | Space (hold) | BOOST button |
 | Fix a Wobble | Shift / Down / S | FIX button (flashes red during a Wobble) |
-| Push: Auto (default) or Manual | P | Toolbar, top right |
-| Frame rate: Max (default), 60 or 30 | n/a | Toolbar, top right (30 saves battery) |
-| Restart | R | Toolbar |
-| Tuning panel | T | Gear button |
+| Pause / resume | Esc or P | Pause button (top-right corner); also pauses when the tab or app loses focus |
+| Settings (Push mode Auto / Manual, frame rate, effects, mini map, FPS meter, reduced motion) | via the pause menu | Gear button, or Settings in the pause menu |
+| Restart | R | Restart race in the pause menu |
+| Tuning panel (dev builds) | T | Wrench button |
 
 Fill the Boost meter with clean corners, near misses and Wobbles you corrected. Boost makes a Wobble more likely. The kid runs beside the Tyre; if the Wobble gets away from you the Tyre falls, the kid fetches it (Recovering) and sets it rolling again.
 
