@@ -6,6 +6,7 @@ export interface ToolbarHooks {
   onPushMode(auto: boolean): void;
   onFrameRate(cap: FrameRateCap): void;
   onLowEffects(low: boolean): void;
+  onMiniMap(visible: boolean): void;
   onReset(): void;
   onTuning(): void;
   onHelp(): void;
@@ -18,6 +19,8 @@ export class Toolbar {
   private readonly manual = el("button", "", "Manual");
   private readonly fxFull = el("button", "", "Full");
   private readonly fxLow = el("button", "", "Low");
+  private readonly mapOn = el("button", "", "On");
+  private readonly mapOff = el("button", "", "Off");
   private readonly rateButtons = new Map<FrameRateCap, HTMLElement>();
 
   constructor(hooks: ToolbarHooks) {
@@ -39,6 +42,10 @@ export class Toolbar {
     effects.append(el("span", "seglabel", "FX"), this.fxFull, this.fxLow);
     tap(this.fxFull, () => hooks.onLowEffects(false));
     tap(this.fxLow, () => hooks.onLowEffects(true));
+    const map = el("div", "seg");
+    map.append(el("span", "seglabel", "Map"), this.mapOn, this.mapOff);
+    tap(this.mapOn, () => hooks.onMiniMap(true));
+    tap(this.mapOff, () => hooks.onMiniMap(false));
 
     const icons = el("div", "icons");
     const buttons: [string, string, () => void][] = [
@@ -54,7 +61,7 @@ export class Toolbar {
       tap(b, fn);
       icons.append(b);
     }
-    this.root.append(group, rates, effects, icons);
+    this.root.append(group, rates, effects, map, icons);
   }
 
   setAutoPush(auto: boolean): void {
@@ -65,6 +72,11 @@ export class Toolbar {
   setLowEffects(low: boolean): void {
     this.fxFull.classList.toggle("on", !low);
     this.fxLow.classList.toggle("on", low);
+  }
+
+  setMiniMap(visible: boolean): void {
+    this.mapOn.classList.toggle("on", visible);
+    this.mapOff.classList.toggle("on", !visible);
   }
 
   setFrameRate(cap: FrameRateCap): void {

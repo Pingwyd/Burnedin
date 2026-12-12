@@ -1,4 +1,4 @@
-import type { Sim, SimEvent } from "@burnedin/sim";
+import type { Sim, SimEvent, Track } from "@burnedin/sim";
 import type { WebGLRenderer } from "three";
 import type { RaceRecord } from "../race/raceRecord";
 import type { FrameRateCap } from "../config/frameRate";
@@ -14,6 +14,7 @@ import { FinishScreen } from "./finishScreen";
 import { FpsMeter } from "./fpsMeter";
 import { HelpOverlay } from "./helpOverlay";
 import { Hud } from "./hud";
+import { MiniMap, type MiniMapView } from "./miniMap";
 import { RaceHud } from "./raceHud";
 import { createSteerPad } from "./steerPad";
 import { Toasts } from "./toasts";
@@ -28,6 +29,7 @@ export interface UIOptions {
   showFps: boolean;
   lapCount: number;
   racerCount: number;
+  track: Track;
   record: RaceRecord;
   onReset(): void;
 }
@@ -44,6 +46,7 @@ export class UI {
   private readonly edgeFlash = new EdgeFlash();
   private readonly panel: TuningPanel;
   private readonly help = new HelpOverlay();
+  private readonly miniMap: MiniMapView = new MiniMap();
   private readonly fps: FpsMeter | null;
 
   constructor(private readonly opts: UIOptions) {
@@ -56,6 +59,7 @@ export class UI {
       onPushMode: (auto) => this.setPushMode(auto),
       onFrameRate: (cap) => this.setFrameRate(cap),
       onLowEffects: (low) => this.setLowEffects(low),
+      onMiniMap: (visible) => this.setMiniMap(visible),
       onReset: opts.onReset,
       onTuning: () => this.panel.toggle(),
       onHelp: () => this.help.toggle(),
@@ -67,9 +71,14 @@ export class UI {
 
     opts.root.append(this.hud.root, this.raceHud.root, this.hud.warning, this.toolbar.root, createSteerPad(input), this.buttons.root, this.toasts.root, this.countdown.root, this.panel.root, this.help.root, this.finish.root, this.edgeFlash.root, rotate);
     if (this.fps) opts.root.append(this.fps.root);
+    // The map sits at the bottom of the HUD column, so it can never overlap the read-outs above it.
+    this.hud.root.append(this.miniMap.root);
+    this.miniMap.setTrack(opts.track);
+    this.miniMap.setVisible(settings.miniMap);
     this.refreshPushMode();
     this.toolbar.setFrameRate(settings.frameRate);
     this.toolbar.setLowEffects(settings.lowEffects);
+    this.toolbar.setMiniMap(settings.miniMap);
   }
 
   /** Quick screen-edge flash for a player bump (reduced-motion stand-in for camera shake). */
@@ -81,6 +90,13 @@ export class UI {
     this.opts.settings.lowEffects = low;
     saveSettings(this.opts.settings);
     this.toolbar.setLowEffects(low);
+  }
+
+  setMiniMap(visible: boolean): void {
+    this.opts.settings.miniMap = visible;
+    saveSettings(this.opts.settings);
+    this.miniMap.setVisible(visible);
+    this.toolbar.setMiniMap(visible);
   }
 
   setFrameRate(cap: FrameRateCap): void {
@@ -115,6 +131,7 @@ export class UI {
     const { player, state } = sim;
     this.hud.update(player);
     this.raceHud.update(player, state.time, sim.positions()[PLAYER_INDEX]!, sim.racerCount);
+    this.miniMap.update(sim);
     this.countdown.update(state.phase, state.countdownRemaining, events, count);
     this.buttons.update(player, state.phase, sim.profile);
     showEventFeedback(events, count, this.opts.lapCount, this.toasts);

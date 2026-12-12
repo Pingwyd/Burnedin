@@ -279,7 +279,16 @@ Colours are hex numbers; any value is safe. Keep the Racer and the track readabl
 | same | `GATE_LOOK` (`postInset`, `postWidth`, `checkpointHeight`, `beamHeight`, `beamThickness`, colours, `groundLineWidth`) | Checkpoint gates: an arch plus a yellow ground line across the road | height 2 to 4 m, width 0.2 to 0.6 m |
 | same | `GATE_LOOK` (`startHeight`, `startCells`, `startRows`, `startColorA/B`, `startPostColor`) | Start/finish line: taller arch with chequered beam and chequered road strip (different shape from Checkpoints, so not colour only) | `startCells` 6 to 20 (even); `startHeight` above `checkpointHeight` |
 | `apps/web/src/style.css` `:root` | `--racehud-height` (34), `--finish-button-height` (64), `--finish-button-width` (220) | Race strip height (toasts sit below it); "Race again" button size | button at least 48 px |
-| `apps/web/src/settings.ts` | `KEY`, signature | Saved Push mode, frame-rate cap, low-effects switch, handling and camera values in the browser. Saved sliders reset automatically when the set of tunables changes | n/a |
+| `apps/web/src/style.css` `:root` | `--minimap-size` (`clamp(84px, 21vh, 200px)`) | Mini map box (square, under the HUD read-outs, top-left). About 21% of screen height; keep it clear of the steer pad (bottom-left) | 72 to 220 px; at 390 px tall it must end above the steer pad |
+| `apps/web/src/config/miniMap.ts` `MINI_MAP` | `padding`, `maxPixelRatio` | Gap between the track and the map edge; backing-store pixel ratio cap | 4 to 16 px; 1 to 3 |
+| same | `roadWidthBoost`, `roadMinWidth`, `roadColor`, `roadEdgeColor`, `roadEdgeExtra` | Road line on the map: real road width times the boost (the true width is too thin to see), minimum width, colours | boost 1 to 4; min 3 to 8 px |
+| same | `startLineColor`, `startLineLength`, `startLineWidth`, `startLineOutlineColor` | Start/finish bar across the road | length 8 to 20 px |
+| same | `checkpointRadius`, `checkpointWidth`, `checkpointColor` | Ring on the player's next Checkpoint | radius 3 to 8 px |
+| same | `aiRadius`, `aiOutlineColor`, `aiOutlineWidth`, `aiLetterColor`, `aiFont` | AI Racer dots (shirt colour from `config/aiRacers.ts`, plus their initial and a white outline so colour is not the only cue) | radius 4 to 8 px |
+| same | `playerLength`, `playerHalfWidth`, `playerFill`, outline settings, `playerNotch` | Player arrow (larger than AI dots, outlined, points along the heading) | length 12 to 22 px; keep larger than `2 * aiRadius` |
+| same | `fade.dimAlpha`, `fade.blinkAlpha`, `fade.blinkHz` | Icon while Lost Tyre / Recovering: steady `dimAlpha` under reduced motion, otherwise a gentle blink between `blinkAlpha` and `dimAlpha` | alpha 0.2 to 0.7; 0.5 to 2 Hz |
+| `apps/web/src/settings.ts` `Settings.miniMap` | default `true` | Mini map on/off (toolbar "Map On / Off", saved with the other settings) | true / false |
+| `apps/web/src/settings.ts` | `KEY`, signature | Saved Push mode, frame-rate cap, low-effects switch, mini map switch, handling and camera values in the browser. Saved sliders reset automatically when the set of tunables changes | n/a |
 
 ## 7b. Racer contact feedback (bumps and scrapes)
 
