@@ -99,10 +99,10 @@ File: `packages/sim/src/config.ts`, object `SIM_CONSTANTS`.
 | `dt` | 1/60 s | 1/120 to 1/30 | Fixed step. Changing it changes handling feel and breaks replay comparisons |
 | `maxStepsPerAdvance` | 8 | 3 to 15 | Catch-up steps per frame after a stall |
 | `maxFrameSeconds` | 0.25 s | 0.1 to 0.5 | Longest frame `advance()` accepts (longer is clamped) |
-| `tyreRadius` | 0.38 m | 0.3 to 0.5 | Tyre size for collisions and drawing |
+| `tyreRadius` | 0.38 m | 0.3 to 0.5 | Tyre size for collisions (walls, obstacles, Racer contact) and drawing |
 | `kidBack`, `kidSide` | 0.55, 0.45 m | 0.2 to 1.2 | Where the kid runs relative to the Tyre (behind, left): about 0.7 m, so the Stick reads short |
 | `kidBehindBack` | 0.9 m | 0.6 to 1.5 | Where the kid stands directly behind the Tyre when a wall blocks the side spot |
-| `kidRadius` | 0.3 m | 0.2 to 0.45 | Kid collision radius against walls and stones (not potholes or bumps) |
+| `kidRadius` | 0.3 m | 0.2 to 0.45 | Kid collision radius against walls and stones and Racer contact (not potholes or bumps) |
 | `maxTilt` | 0.62 rad | 0.3 to 1.0 | Visual lean at full Wobble |
 
 ## 4. Track and obstacles
@@ -139,11 +139,24 @@ File: `packages/sim/src/track.ts`.
 | `maxRacers` | 4 | 1 to 4 | Racers in a Circuit Race (player + 3 AI, decisions #28). A `Sim` refuses more Racers than the Track has start slots |
 | `startGrid` | 4 slots | see below | Default start slots (`back` m behind the line, `lateral` m left of the centreline, negative = right). Slot i is Racer i. A `TrackDef.startGrid` overrides it. Keep slot 0 at `{0, 0}` (the single-Racer start and the golden replay), rows at least 2 m apart, and `abs(lateral)` under halfWidth - 1.5 |
 
+### Racer contact (`CONTACT_RULES` in `config.ts`)
+
+Racer-vs-Racer contact (decisions #29), run once per step after every Racer has moved (`racerContact.ts`). Tyre vs Tyre is a bump; a kid against another kid or Tyre is a scrape. Never a Lost Tyre, Collision state or Boost meter loss by itself. Finished, Lost Tyre, Recovering and the Countdown have no contact. Tyre and kid sizes are `tyreRadius` and `kidRadius` in `SIM_CONSTANTS` (section 3).
+
+| Setting | Default | Safe range | What it changes |
+| --- | --- | --- | --- |
+| `bumpMinImpact` | 0.5 m/s | 0.1 to 2 | Closing speed along the contact line below which Tyres are only pushed apart: no speed exchange, Wobble or `racerBump` event. Side by side at the same speed never bumps |
+| `bumpSpeedShare` | 0.2 | 0 to 0.5 | Share of the closing speed moved from the faster Tyre to the slower per bump (0 = none, 0.5 = both end at the same speed). A rear hit slows the rear Racer and nudges the front one; a side hit hardly changes speed |
+| `bumpCooldown` | 0.3 s | 0.1 to 1 | Seconds before the same two Racers can exchange speed or add Wobble again (they are still pushed apart every step) |
+| `rearAlignment` | 0.7 | 0.5 to 0.95 | A bump is a rear hit for a Racer when the contact line is within this cosine of its heading, otherwise a side hit (the `kind` in the event). Rear hits add no Wobble |
+| `sideWobblePerImpact`, `sideWobbleMax` | 0.05 per m/s, 0.25 | 0 to 0.15, 0 to 0.34 | Wobble added to the Racer that was hit side-on, per m/s of impact, and the most one bump adds. Keep the max under `wobbleEnterLevel` (0.35) so one bump from calm never starts a Wobble; a bump during a Wobble can still tip it over |
+| `scrapeDrag` | 0.5 /s | 0 to 1.5 | Speed fraction lost per second while a kid scrapes another kid or Tyre. Drag only: no Wobble |
+
 ### AI Racers (`packages/sim/src/ai/config.ts`)
 
 Skill presets, `AI_PRESETS`. One entry per skill, passed to `new Sim({ ai: ["easy", ...], seed })`; `AI_FIELD` is the roster order (Chuka easy, Zara medium, Amara tough).
 
-Mistakes and risk are decisions only (decisions #33): the AI draws its choices from its seeded `rng`, then the normal Wobble and Lost Tyre rules play out. After a Lost Tyre it goes through Recovering like the player. Measured on the default test Track, 2 Laps, 160 samples per skill (see `docs/workstreams/core.md`): tough about 1:17 and 1 race in 8 with a Lost Tyre, medium about 1:22 and 1 in 4.5, easy about 1:38 and 1 in 2.
+Mistakes and risk are decisions only (decisions #33): the AI draws its choices from its seeded `rng`, then the normal Wobble and Lost Tyre rules play out. After a Lost Tyre it goes through Recovering like the player. Measured on the default test Track, 2 Laps, with Racer contact on, 160 samples per skill (see `docs/workstreams/core.md`): tough about 1:19 (1:18.5 in a mixed field) and 1 race in 8 with a Lost Tyre, medium about 1:23 and 1 in 3.5, easy about 1:38 and 1 in 2.
 
 | Setting (per preset) | easy / medium / tough | Safe range | What it changes |
 | --- | --- | --- | --- |
@@ -162,6 +175,9 @@ Mistakes and risk are decisions only (decisions #33): the AI draws its choices f
 | `obstacleClearance` | 0.9 / 0.6 / 0.3 m | 0.1 to 1.5 | Gap it leaves beyond Tyre and obstacle edges when dodging (covers the kid). Smaller = tighter line, more near misses and Boost meter, more hits |
 | `bumpSpeedFraction` | 0.5 / 0.8 / 0.85 | 0.3 to 1 | Share of top speed to cross a speed bump at (a bump cannot be steered around; bump Wobble grows with speed squared) |
 | `brakeScaleMin`, `brakeScaleMax` | 0.7, 1.6 / 0.8, 1.8 / 0.9, 2.0 | 0.5 to 3 | Per bend, braking is drawn from this range as a multiple of `brakeDecel`; above 1 it brakes later than the Tyre can slow, so it arrives fast |
+| `passLookAhead` | 6 / 8 / 10 m | 0 to 20 | How far ahead it looks for a Racer to go around (0 = it drives as if alone). Further = starts pulling out earlier |
+| `passGap` | 1.7 / 1.5 / 1.3 m | 1.15 to 2.5 | Sideways gap (centre to centre) it leaves when passing. Below about 1.15 the kid or Tyre scrapes; a tighter gap passes more boldly |
+| `passRate` | 1 / 1.4 / 2 | 0.5 to 3 | Multiplier on `lineRate` while it is moving out to pass. Higher = a more decisive pass |
 
 Shared AI rules, `AI_RULES` (same file):
 
@@ -184,6 +200,11 @@ Shared AI rules, `AI_RULES` (same file):
 | `boostCarryFraction`, `boostCornerMinMeter` | 1, 0.3 | 0.5 to 1.5, 0.1 to 0.6 | Boosting into a bend: starts when the bend's sharpest point is within this share of the distance the meter would carry the Boost; needs at least this much meter |
 | `boostWobbleStart`, `boostWobbleStop`, `boostEagerMinMeter`, `boostHoldMinMeter` | 0.1, 0.25, 0.4, 0.02 | 0 to 0.5 | Wobble limits for starting and holding a Boost; meter for an eager AI to start; meter below which it lets go |
 | `wobbleNotice` | 0.2 | 0.05 to 0.35 | Wobble level the AI reacts to |
+| `passBehind` | 2 m | 0.5 to 4 | A Racer this far behind (or less) still counts as in the way, so it holds its line until it is clear |
+| `passSpeedMargin` | 0 m/s | -1 to 3 | A Racer ahead beyond `passBehind` that is at least this much faster than the AI is pulling away and is ignored |
+| `passCommitOffset` | 0.4 m | 0.1 to 1 | Once the AI is this far to one side of a Racer it passes on that side and never cuts across in front (stops side-by-side shoving) |
+| `followDistance`, `followSpeedMargin` | 3.5 m, 0.3 m/s | 0 to 6, 0 to 2 | Stuck behind a Racer (its line still runs into it) closer than this: ease to its speed plus the margin instead of ramming. 0 disables |
+| `blockedFraction` | 0.8 | 0.5 to 1 | The AI's line counts as blocked when it is within this fraction of `passGap` of the Racer ahead |
 
 ## 5. Chase camera (live-tunable)
 
