@@ -2,7 +2,7 @@
  * All sound settings. Sounds are made in code (Web Audio), so each one is a small recipe: layers of a tone
  * (oscillator) or filtered noise, each with a start delay and a quick attack/decay envelope.
  * To swap in recorded samples later, replace the recipe player (audio/sfxPlayer.ts), not these cue names.
- * See docs/tuning.md section 9.
+ * See docs/tuning.md section 7c.
  */
 
 /** One pitched layer. */
