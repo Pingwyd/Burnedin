@@ -179,6 +179,8 @@ Mistakes and risk are decisions only (decisions #33): the AI draws its choices f
 | `passGap` | 1.7 / 1.5 / 1.3 m | 1.15 to 2.5 | Sideways gap (centre to centre) it leaves when passing. Below about 1.15 the kid or Tyre scrapes; a tighter gap passes more boldly |
 | `passRate` | 1 / 1.4 / 2 | 0.5 to 3 | Multiplier on `lineRate` while it is moving out to pass. Higher = a more decisive pass |
 
+Re-measure after changing any preset: `pnpm --filter @burnedin/sim calibrate` prints mean/min/max finish and Lost Tyre % per skill (40 seeds x 4 Racers, ~50 s). Its constants `CALIBRATION_SEEDS` (40, use 40+) and `PACK_SIZE` (4) are in `packages/sim/test/calibrate.ts`; the test seed batches `STAT_SEED_COUNT` (20, do not go below) and `SEED_BASE` are in `packages/sim/test/raceSupport.ts` / `src/ai/aiField.test.ts`.
+
 Shared AI rules, `AI_RULES` (same file):
 
 | Setting | Default | Safe range | What it changes |

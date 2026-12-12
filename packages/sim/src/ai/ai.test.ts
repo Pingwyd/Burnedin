@@ -1,72 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createGreyboxTrack, createRng, DEFAULT_PROFILE, nextRandom, NEUTRAL_INPUT, Sim, type RacerState, type SimEvent, type SimInput } from "../index";
+import { createGreyboxTrack, createRng, DEFAULT_PROFILE, nextRandom, NEUTRAL_INPUT, Sim, type SimEvent, type SimInput } from "../index";
 import { AI_PRESETS, AI_RULES, type AiPreset, type AiSkill } from "./config";
 import { aiDecide, catchUpFactor, createAiState, type AiState, type AiView } from "./controller";
+import { RACE_TEST_TIMEOUT, SEEDS, SKILLS, yieldToWorker } from "../../test/raceSupport";
 import { aiTrackInfo } from "./trackInfo";
-
-const SKILLS: AiSkill[] = ["easy", "medium", "tough"];
-const MAX_RACE_STEPS = 60 * 400;
-const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
-/** A whole race per seed: slower than a unit test. */
-const RACE_TEST_TIMEOUT = 120_000;
-/** Seconds apart the fastest and slowest finish of one skill must be over the seeds: the AI is not a fixed lap time. */
-const MIN_FINISH_SPREAD = 3;
-
-interface RaceResult {
-  /** Finish time per Racer, null if it did not finish. */
-  finish: (number | null)[];
-  lostTyres: number[];
-  lapsDone: number[];
-  /** The Racer states each Racer entered, in order. */
-  states: RacerState[][];
-}
-
-/** Run a race of AI Racers (no human) until all finish. */
-function race(skills: AiSkill[], seed: number): RaceResult {
-  const sim = new Sim({
-    track: createGreyboxTrack(),
-    profiles: skills.map(() => ({ ...DEFAULT_PROFILE })),
-    ai: skills,
-    seed,
-    countdown: 0,
-  });
-  const lost = skills.map(() => 0);
-  const states: RacerState[][] = skills.map(() => []);
-  for (let i = 0; i < MAX_RACE_STEPS; i++) {
-    sim.step([]);
-    for (const e of sim.drainEvents()) {
-      if (e.type === "lostTyre") lost[e.racer]!++;
-      if (e.type === "stateChange") states[e.racer]!.push(e.to);
-    }
-    if (sim.state.racers.every((r) => r.race.finishTime !== null)) break;
-  }
-  return {
-    finish: sim.state.racers.map((r) => r.race.finishTime),
-    lostTyres: lost,
-    lapsDone: sim.state.racers.map((r) => r.race.lap),
-    states,
-  };
-}
-
-/** Seeds for the statistics below: enough for the rates to separate, few enough to stay quick. */
-const STAT_SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
-const fieldCache = new Map<string, RaceResult>();
-/** Four Racers of one skill racing each other: four samples per seed (they do not touch). Cached across tests. */
-function field(skill: AiSkill, seed: number): RaceResult {
-  const key = `${skill}:${seed}`;
-  let r = fieldCache.get(key);
-  if (!r) {
-    r = race([skill, skill, skill, skill], seed);
-    fieldCache.set(key, r);
-  }
-  return r;
-}
-const finishTimes = (skill: AiSkill): number[] => STAT_SEEDS.flatMap((seed) => field(skill, seed).finish as number[]);
-const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
-const lostTyreRate = (skill: AiSkill): number => {
-  const results = STAT_SEEDS.flatMap((seed) => field(skill, seed).lostTyres);
-  return results.filter((n) => n > 0).length / results.length;
-};
 
 describe("seeded random numbers", () => {
   it("repeat for a seed and differ between seeds", () => {
@@ -79,92 +16,6 @@ describe("seeded random numbers", () => {
     for (const v of seqA) expect(v).toBeGreaterThanOrEqual(0);
     for (const v of seqA) expect(v).toBeLessThan(1);
   });
-});
-
-describe("AI presets", () => {
-  it("get easier to harder in every skill lever", () => {
-    const [e, m, t] = SKILLS.map((s) => AI_PRESETS[s]) as [typeof AI_PRESETS.easy, typeof AI_PRESETS.easy, typeof AI_PRESETS.easy];
-    expect(e.caution).toBeLessThan(m.caution);
-    expect(m.caution).toBeLessThan(t.caution);
-    expect(e.reactionDelayMin).toBeGreaterThan(m.reactionDelayMin);
-    expect(m.reactionDelayMin).toBeGreaterThan(t.reactionDelayMin);
-    expect(e.wander).toBeGreaterThan(m.wander);
-    expect(m.wander).toBeGreaterThan(t.wander);
-    expect(e.boostEagerness).toBeLessThan(t.boostEagerness);
-    expect(e.obstacleClearance).toBeGreaterThan(m.obstacleClearance);
-    expect(m.obstacleClearance).toBeGreaterThan(t.obstacleClearance);
-    expect(e.bumpSpeedFraction).toBeLessThan(m.bumpSpeedFraction);
-    expect(m.bumpSpeedFraction).toBeLessThan(t.bumpSpeedFraction);
-    expect(e.speedFraction).toBeLessThan(m.speedFraction);
-    expect(m.speedFraction).toBeLessThan(t.speedFraction);
-    for (const s of SKILLS) {
-      const p = AI_PRESETS[s];
-      expect(p.speedFraction).toBeLessThanOrEqual(1);
-      expect(p.reactionDelayMin).toBeLessThanOrEqual(p.reactionDelayMax);
-      expect(p.brakeScaleMin).toBeLessThanOrEqual(p.brakeScaleMax);
-      for (const chance of [p.correctMissChance, p.riskChance, p.boostIntoCornerChance]) {
-        expect(chance).toBeGreaterThanOrEqual(0);
-        expect(chance).toBeLessThanOrEqual(1);
-      }
-    }
-  });
-
-  for (const skill of SKILLS) {
-    it(`${skill}: four of them finish 2 Laps on the greybox loop, for several seeds, and finish times spread from seed to seed`, () => {
-      for (const seed of SEEDS) {
-        const r = field(skill, seed);
-        expect(r.finish.every((t) => t !== null), `${skill} seed ${seed} finished: ${JSON.stringify(r.finish)}`).toBe(true);
-        expect(r.lapsDone.every((l) => l === 2)).toBe(true);
-      }
-      const times = finishTimes(skill);
-      expect(Math.max(...times) - Math.min(...times)).toBeGreaterThan(MIN_FINISH_SPREAD);
-    }, RACE_TEST_TIMEOUT);
-  }
-
-  it("tough beats easy on average over several seeds", () => {
-    let easyTotal = 0;
-    let toughTotal = 0;
-    let toughWins = 0;
-    for (const seed of SEEDS) {
-      const r = race(["tough", "easy"], seed);
-      easyTotal += r.finish[1]!;
-      toughTotal += r.finish[0]!;
-      if (r.finish[0]! < r.finish[1]!) toughWins++;
-    }
-    expect(toughTotal / SEEDS.length).toBeLessThan(easyTotal / SEEDS.length);
-    expect(toughWins).toBeGreaterThan(SEEDS.length / 2);
-  }, RACE_TEST_TIMEOUT);
-
-  it("mean finish times rank tough < medium < easy", () => {
-    const [e, m, t] = [mean(finishTimes("easy")), mean(finishTimes("medium")), mean(finishTimes("tough"))];
-    expect(t).toBeLessThan(m);
-    expect(m).toBeLessThan(e);
-  }, RACE_TEST_TIMEOUT);
-
-  it("Lost Tyre is reachable at every skill, more often the easier the AI", () => {
-    const [e, m, t] = [lostTyreRate("easy"), lostTyreRate("medium"), lostTyreRate("tough")];
-    expect(t).toBeGreaterThan(0);
-    expect(m).toBeGreaterThan(t);
-    expect(e).toBeGreaterThan(m);
-  }, RACE_TEST_TIMEOUT);
-
-  it("an AI that loses its Tyre goes through Recovering like the player and carries on to the finish", () => {
-    let checked = 0;
-    for (const skill of SKILLS) {
-      for (const seed of STAT_SEEDS) {
-        const r = field(skill, seed);
-        r.states.forEach((states, i) => {
-          const lost = states.indexOf("LostTyre");
-          if (lost < 0) return;
-          checked++;
-          expect(states[lost + 1], `${skill} seed ${seed} racer ${i}`).toBe("Recovering");
-          expect(states[lost + 2]).toBe("Rolling");
-          expect(r.finish[i]).not.toBeNull();
-        });
-      }
-    }
-    expect(checked).toBeGreaterThan(0);
-  }, RACE_TEST_TIMEOUT);
 });
 
 describe("AI determinism", () => {
@@ -251,15 +102,22 @@ describe("AI catch-up (decisions #31)", () => {
     expect(out.boost).toBe(false);
   });
 
-  it("in a race an AI far ahead of a parked player covers less ground, on average over seeds, than the same AI with no player to ease off for", () => {
+  it("in a race an AI far ahead of a parked player covers less ground, on average over seeds, than the same AI with no player to ease off for", async () => {
     const distance = (human: boolean, seed: number): number => {
       const sim = new Sim({ track: createGreyboxTrack(), profiles: [0, 1].map(() => ({ ...DEFAULT_PROFILE })), ai: [human ? null : "tough", "tough"], seed, countdown: 0 });
       for (let i = 0; i < 60 * 40; i++) sim.step([{ ...NEUTRAL_INPUT, autoPush: false }]);
       return sim.state.racers[1]!.race.progress;
     };
     // A single seed can flip: a Lost Tyre in one run and not the other swamps the ease-off.
-    const mean = (human: boolean): number => SEEDS.reduce((sum, seed) => sum + distance(human, seed), 0) / SEEDS.length;
-    expect(mean(true)).toBeLessThan(mean(false));
+    const mean = async (human: boolean): Promise<number> => {
+      let sum = 0;
+      for (const seed of SEEDS) {
+        sum += distance(human, seed);
+        await yieldToWorker();
+      }
+      return sum / SEEDS.length;
+    };
+    expect(await mean(true)).toBeLessThan(await mean(false));
   }, RACE_TEST_TIMEOUT);
 });
 
@@ -420,71 +278,3 @@ describe("AI controller", () => {
   });
 });
 
-describe("AI with other Racers", () => {
-  /** Racer 0 is an easy AI held to a slow top speed (so it stays in the way); Racer 1 is tough and starts behind it. */
-  const SLOW_TOP_SPEED = 5;
-  const SLOW = 0;
-  const TOUGH = 1;
-  const SEEDS_WITH_BLOCKER = Array.from({ length: 12 }, (_, i) => i + 1);
-  /** A tough Racer held up behind a Racer this slow for a race would take well over this; passing keeps it near its normal 78 s. */
-  const MAX_PASSER_FINISH = 90;
-
-  function blockedRace(seed: number) {
-    const profiles = [{ ...DEFAULT_PROFILE, topSpeed: SLOW_TOP_SPEED }, { ...DEFAULT_PROFILE }];
-    const sim = new Sim({ track: createGreyboxTrack(), profiles, ai: ["easy", "tough"], seed, countdown: 0 });
-    let bumps = 0;
-    let wasBehind = false;
-    let overtook = false;
-    for (let i = 0; i < MAX_RACE_STEPS; i++) {
-      sim.step([]);
-      for (const e of sim.drainEvents()) if (e.type === "racerBump" && e.racer === TOUGH) bumps++;
-      const toughAhead = sim.order()[0] === TOUGH;
-      if (!toughAhead) wasBehind = true;
-      else if (wasBehind) overtook = true;
-      if (sim.state.racers[TOUGH]!.race.finishTime !== null) break;
-    }
-    return { finish: sim.state.racers[TOUGH]!.race.finishTime, bumps, overtook, slowFinished: sim.state.racers[SLOW]!.race.finishTime };
-  }
-
-  it("passes a slower Racer instead of sitting in the back of it, over many seeds", { timeout: RACE_TEST_TIMEOUT }, () => {
-    for (const seed of SEEDS_WITH_BLOCKER) {
-      const r = blockedRace(seed);
-      expect(r.overtook, `seed ${seed}`).toBe(true);
-      expect(r.finish, `seed ${seed}`).not.toBeNull();
-      expect(r.finish!, `seed ${seed}`).toBeLessThan(MAX_PASSER_FINISH);
-    }
-  });
-
-  it("bumps the Racer in front less than it would if it did not look for it (no ramming)", { timeout: RACE_TEST_TIMEOUT }, () => {
-    const total = () => SEEDS_WITH_BLOCKER.reduce((sum, seed) => sum + blockedRace(seed).bumps, 0);
-    const looking = total();
-    const lookAhead = AI_PRESETS.tough.passLookAhead;
-    AI_PRESETS.tough.passLookAhead = 0; // nothing counts as ahead: it drives as if alone
-    try {
-      expect(looking).toBeLessThan(total());
-    } finally {
-      AI_PRESETS.tough.passLookAhead = lookAhead;
-    }
-  });
-
-  it("steers to the side with more room when a slower Racer is dead ahead", () => {
-    const track = createGreyboxTrack();
-    for (const side of [-1, 1]) {
-      const sim = new Sim({ track, profiles: [{ ...DEFAULT_PROFILE }, { ...DEFAULT_PROFILE }], ai: ["tough", "easy"], countdown: 0 });
-      const [passer, slow] = sim.state.racers as [(typeof sim.state.racers)[0], (typeof sim.state.racers)[0]];
-      // The slow Racer sits 5 m ahead, a little left (side = 1) or right (-1) of the centre, so the nearer clear side is the other way.
-      passer.progress.s = 100;
-      passer.progress.lateral = 0;
-      slow.progress.s = 105;
-      slow.progress.lateral = side * 0.5;
-      passer.tyre.speed = 9;
-      slow.tyre.speed = 5;
-      passer.racer = "Rolling";
-      slow.racer = "Rolling";
-      const ai = createAiState(track, "tough", 1);
-      const view: AiView = { track, profile: DEFAULT_PROFILE, racer: passer, phase: "Racing", leadOverPlayer: null, racers: sim.state.racers, index: 0 };
-      for (let i = 0; i < 60; i++) aiDecide(view, ai, { ...NEUTRAL_INPUT });
-      expect(Math.sign(ai.line), `slow Racer on side ${side}`).toBe(-side);
-    }
-  });
-});
