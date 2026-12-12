@@ -1,10 +1,10 @@
 import { SIM_CONSTANTS, type StatProfile } from "../config";
-import { approach, clamp, createRng, nextSigned, wrapAngle, type Rng } from "../math";
+import { approach, clamp, createRng, nextRandom, nextSigned, wrapAngle, type Rng } from "../math";
 import { sampleTrack as sampleTrackPoint } from "../track";
 import type { RacePhase, RacerSim, SimInput } from "../types";
 import type { Track } from "../track";
 import { AI_PRESETS, AI_RULES, type AiPreset, type AiSkill } from "./config";
-import { aiTrackInfo, arcAhead, curvatureAt, TYRE_RADIUS, type AiTrackInfo } from "./trackInfo";
+import { aiTrackInfo, arcAhead, curvatureAt, TYRE_RADIUS, type AiCorner, type AiObstacle, type AiTrackInfo } from "./trackInfo";
 
 const { dt } = SIM_CONSTANTS;
 const R = AI_RULES;
@@ -35,8 +35,27 @@ export interface AiState {
   sinceCorrect: number;
   /** Holding Boost now. */
   boosting: boolean;
+  /** Seconds a Wobble must be noticed before the next Correct tap, drawn per Wobble. */
+  reaction: number;
+  /** Seconds since its last hand-timed Push, and the wait until the next one. */
+  sincePush: number;
+  pushGap: number;
+  /** The bend it is next to reach (index into `info.corners`), the distance to its end when last checked, and what it decided for it. */
+  cornerIndex: number;
+  cornerEndAhead: number;
+  plan: CornerPlan;
   /** Speed (m/s) the AI aimed for on the last step: for tests and debugging. */
   speedLimit: number;
+}
+
+/** What the AI decided, once, for the bend ahead. Drawn from the seeded rng so each race differs. */
+export interface CornerPlan {
+  /** Plans to use `riskCaution` of grip here instead of `caution`. */
+  hot: boolean;
+  /** Keeps Boost held into the bend. */
+  boostThrough: boolean;
+  /** Multiple of the usual braking it counts on for this bend. */
+  brakeScale: number;
 }
 
 export function createAiState(track: Track, skill: AiSkill, seed: number): AiState {
@@ -51,10 +70,20 @@ export function createAiState(track: Track, skill: AiSkill, seed: number): AiSta
     wanderTarget: nextSigned(rng) * preset.wander,
     wanderTimer: preset.wanderInterval,
     wobbleSeen: 0,
+    reaction: drawRange(rng, preset.reactionDelayMin, preset.reactionDelayMax),
+    sincePush: Infinity,
+    pushGap: 0,
+    cornerIndex: -1,
+    cornerEndAhead: 0,
+    plan: { hot: false, boostThrough: false, brakeScale: 1 },
     sinceCorrect: Infinity,
     boosting: false,
     speedLimit: 0,
   };
+}
+
+function drawRange(rng: Rng, min: number, max: number): number {
+  return min + nextRandom(rng) * (max - min);
 }
 
 /**
@@ -88,6 +117,7 @@ export function aiDecide(view: AiView, ai: AiState, out: SimInput): SimInput {
     return out;
   }
 
+  planCorner(view, ai);
   correctWobble(view, ai, out);
   pickLine(view, ai);
   const catchUp = catchUpFactor(view.leadOverPlayer);
@@ -95,24 +125,84 @@ export function aiDecide(view: AiView, ai: AiState, out: SimInput): SimInput {
   out.boost = wantBoost;
   ai.boosting = wantBoost;
   ai.speedLimit = speedLimit(view, ai, wantBoost) * catchUp;
-  out.autoPush = r.tyre.speed < ai.speedLimit;
+  push(view, ai, out);
   out.steer = steerToLine(view, ai);
   return out;
 }
 
-/** Tap Correct, after the reaction delay, while a Wobble is noticed. */
+/** Push while below the speed limit: auto Push, or hand-timed taps with a little random timing error. */
+function push(view: AiView, ai: AiState, out: SimInput): void {
+  const below = view.racer.tyre.speed < ai.speedLimit;
+  if (!ai.preset.manualPush) {
+    out.autoPush = below;
+    return;
+  }
+  out.autoPush = false;
+  ai.sincePush += dt;
+  if (below && ai.sincePush >= ai.pushGap) {
+    out.push = true;
+    ai.sincePush = 0;
+    ai.pushGap = view.profile.pushInterval * (1 + nextSigned(ai.rng) * ai.preset.pushTimingJitter);
+  }
+}
+
+/** Forward distance (m) along the loop from arc `from` to arc `to`, in [0, length). */
+function forward(track: Track, from: number, to: number): number {
+  return (((to - from) % track.length) + track.length) % track.length;
+}
+
+function inCorner(track: Track, s: number, corner: AiCorner): boolean {
+  return forward(track, corner.start, s) <= forward(track, corner.start, corner.end);
+}
+
+/** When the next bend changes (the last one is passed), decide once how this AI takes it. */
+function planCorner(view: AiView, ai: AiState): void {
+  const corners = ai.info.corners;
+  if (corners.length === 0) return;
+  const { track } = view;
+  let next = 0;
+  let nextAhead = Infinity;
+  for (let i = 0; i < corners.length; i++) {
+    const ahead = forward(track, view.racer.progress.s, corners[i]!.end);
+    if (ahead < nextAhead) {
+      next = i;
+      nextAhead = ahead;
+    }
+  }
+  const passedOne = nextAhead - ai.cornerEndAhead > track.length / 2;
+  ai.cornerEndAhead = nextAhead;
+  if (next === ai.cornerIndex && !passedOne) return;
+  ai.cornerIndex = next;
+  const preset = ai.preset;
+  ai.plan.hot = nextRandom(ai.rng) < preset.riskChance;
+  ai.plan.boostThrough = nextRandom(ai.rng) < preset.boostIntoCornerChance;
+  ai.plan.brakeScale = drawRange(ai.rng, preset.brakeScaleMin, preset.brakeScaleMax);
+}
+
+/** The planned bend when `s` is inside it, else undefined. */
+function plannedCornerAt(view: AiView, ai: AiState, s: number): AiCorner | undefined {
+  const corner = ai.info.corners[ai.cornerIndex];
+  return corner && inCorner(view.track, s, corner) ? corner : undefined;
+}
+
+/** Tap Correct, after a reaction delay drawn per Wobble, while a Wobble is noticed. A tap can be missed. */
 function correctWobble(view: AiView, ai: AiState, out: SimInput): void {
   const wobbling = view.racer.tyre.wobble >= R.wobbleNotice;
-  ai.wobbleSeen = wobbling ? ai.wobbleSeen + dt : 0;
-  if (ai.wobbleSeen >= ai.preset.reactionDelay && ai.sinceCorrect >= view.profile.correctCooldown) {
-    out.correct = true;
+  if (!wobbling) {
+    ai.wobbleSeen = 0;
+    return;
+  }
+  if (ai.wobbleSeen === 0) ai.reaction = drawRange(ai.rng, ai.preset.reactionDelayMin, ai.preset.reactionDelayMax);
+  ai.wobbleSeen += dt;
+  if (ai.wobbleSeen >= ai.reaction && ai.sinceCorrect >= view.profile.correctCooldown) {
     ai.sinceCorrect = 0;
+    out.correct = nextRandom(ai.rng) >= ai.preset.correctMissChance;
   }
 }
 
 /** Move the wander offset and the dodge line: wander about the centre, then step around obstacles in the way. */
 function pickLine(view: AiView, ai: AiState): void {
-  const { track, racer } = view;
+  const { track } = view;
   const preset = ai.preset;
 
   ai.wanderTimer -= dt;
@@ -123,22 +213,46 @@ function pickLine(view: AiView, ai: AiState): void {
   ai.wander = approach(ai.wander, ai.wanderTarget, R.wanderRate * dt);
 
   const limit = track.halfWidth - TYRE_RADIUS - R.wallMargin;
-  let wanted = clamp(ai.wander, -limit, limit);
+  const wandered = clamp(ai.wander, -limit, limit);
+  // Try the wander offset and the clear side of every obstacle ahead; keep the cheapest.
+  let wanted = wandered;
+  let best = lineCost(view, ai, wandered, wandered);
+  const gapBase = TYRE_RADIUS + preset.obstacleClearance;
   for (const o of ai.info.obstacles) {
-    const ahead = arcAhead(track, racer.progress.s, o.s);
-    if (o.crossesRoad || ahead < -R.obstaclePassed || ahead > R.obstacleLookAhead) continue;
-    const gap = o.radius + TYRE_RADIUS + R.obstacleClearance;
-    if (Math.abs(wanted - o.lateral) >= gap) continue;
-    const left = o.lateral + gap;
-    const right = o.lateral - gap;
-    const leftFits = left <= limit;
-    const rightFits = right >= -limit;
-    if (leftFits && rightFits) wanted = Math.abs(left - wanted) <= Math.abs(right - wanted) ? left : right;
-    else if (leftFits) wanted = left;
-    else if (rightFits) wanted = right;
-    else wanted = clamp(Math.abs(left) < Math.abs(right) ? left : right, -limit, limit);
+    if (!isDodgeable(view, o)) continue;
+    for (const side of SIDES) {
+      const candidate = clamp(o.lateral + side * (o.radius + gapBase), -limit, limit);
+      const cost = lineCost(view, ai, candidate, wandered);
+      if (cost < best) {
+        best = cost;
+        wanted = candidate;
+      }
+    }
   }
   ai.line = approach(ai.line, wanted, R.lineRate * dt);
+}
+
+const SIDES = [-1, 1] as const;
+
+/** An obstacle the AI steers around now: ahead within the look-ahead (or just passed) and not spanning the road. */
+function isDodgeable(view: AiView, o: AiObstacle): boolean {
+  const ahead = arcAhead(view.track, view.racer.progress.s, o.s);
+  return !o.crossesRoad && ahead >= -R.obstaclePassed && ahead <= R.obstacleLookAhead;
+}
+
+/** Cost of steering to lateral offset `candidate`: how far from the wander offset, plus a heavy price for each obstacle it would touch (by how deep, nearer ones count more). */
+function lineCost(view: AiView, ai: AiState, candidate: number, wandered: number): number {
+  let cost = Math.abs(candidate - wandered);
+  const gapBase = TYRE_RADIUS + ai.preset.obstacleClearance;
+  for (const o of ai.info.obstacles) {
+    if (!isDodgeable(view, o)) continue;
+    const depth = o.radius + gapBase - Math.abs(candidate - o.lateral);
+    if (depth <= 0) continue;
+    // The nearest obstacle counts most, so a line that clears it wins over one that clears a farther obstacle.
+    const nearness = 1 - clamp(arcAhead(view.track, view.racer.progress.s, o.s) / R.obstacleLookAhead, 0, 1);
+    cost += depth * R.dodgeHitWeight * nearness;
+  }
+  return cost;
 }
 
 /** Pure pursuit toward a point on the chosen line, limited to the planned share of grip. */
@@ -158,20 +272,35 @@ function steerToLine(view: AiView, ai: AiState): number {
   const wanted = ((2 * Math.sin(alpha)) / dist) * radius;
   // stress = |steer| x speed² / (radius x grip): keep it under the AI's caution.
   const speedSq = t.speed * t.speed;
-  const maxSteer = speedSq > 0 ? (ai.preset.caution * p.grip * radius) / speedSq : 1;
+  const hot = ai.plan.hot && plannedCornerAt(view, ai, racer.progress.s) !== undefined;
+  const caution = hot ? ai.preset.riskCaution : ai.preset.caution;
+  const maxSteer = speedSq > 0 ? (caution * p.grip * radius) / speedSq : 1;
   return clamp(wanted, -Math.min(1, maxSteer), Math.min(1, maxSteer));
 }
 
-/** Boost on a straight when the meter allows and nothing says to ease off. */
+/**
+ * Boost on a straight when the meter allows and nothing says to ease off.
+ * A bend it plans to Boost into holds the Boost back until the meter would
+ * just last to the bend, then keeps it on through the bend's entry.
+ */
 function decideBoost(view: AiView, ai: AiState, catchUp: number): boolean {
   const { track, racer, profile: p } = view;
   if (catchUp < 1 || (racer.racer !== "Rolling" && racer.racer !== "Boost")) return false;
   const holding = ai.boosting && racer.racer === "Boost";
-  const startMeter = 1 - ai.preset.boostEagerness * (1 - R.boostEagerMinMeter);
-  if (racer.boostMeter < (holding ? R.boostHoldMinMeter : Math.max(startMeter, p.boostMinMeter))) return false;
-  if (racer.tyre.wobble > (holding ? R.boostWobbleStop : R.boostWobbleStart)) return false;
   const s = racer.progress.s;
+  const corner = ai.info.corners[ai.cornerIndex];
+  const boostInto = ai.plan.boostThrough && corner !== undefined;
+  let startMeter = Math.max(1 - ai.preset.boostEagerness * (1 - R.boostEagerMinMeter), p.boostMinMeter);
+  if (boostInto) {
+    const carry = (racer.boostMeter / p.boostDrain) * racer.tyre.speed * R.boostCarryFraction;
+    if (!inCorner(track, s, corner) && forward(track, s, corner.peak) > carry) return false;
+    startMeter = Math.max(R.boostCornerMinMeter, p.boostMinMeter);
+  }
+  if (racer.boostMeter < (holding ? R.boostHoldMinMeter : startMeter)) return false;
+  if (racer.tyre.wobble > (holding ? R.boostWobbleStop : R.boostWobbleStart)) return false;
+  if (!boostInto && (bumpWithin(view, ai, R.boostStraightLength) || stoneWithin(view, ai, R.boostStoneLookAhead))) return false;
   for (let d = 0; d <= R.boostStraightLength; d += R.speedSampleStep) {
+    if (boostInto && inCorner(track, s + d, corner)) continue;
     if (curvatureAt(track, ai.info, s + d) > R.straightCurvature) return false;
   }
   return true;
@@ -188,17 +317,40 @@ function speedLimit(view: AiView, ai: AiState, boosting: boolean): number {
   let limit = cap;
   for (let d = 0; d <= R.speedHorizon; d += R.speedSampleStep) {
     const curvature = Math.max(curvatureAt(track, ai.info, s + d), R.minCurvature);
-    let allowed = Math.sqrt((ai.preset.caution * p.grip) / curvature);
+    const planned = plannedCornerAt(view, ai, s + d) !== undefined;
+    const caution = planned && ai.plan.hot ? ai.preset.riskCaution : ai.preset.caution;
+    const decel = planned ? R.brakeDecel * ai.plan.brakeScale : R.brakeDecel;
+    let allowed = Math.sqrt((caution * p.grip) / curvature);
     allowed = Math.min(allowed, bumpSpeed(view, ai, s + d, p));
-    limit = Math.min(limit, Math.sqrt(allowed * allowed + 2 * R.brakeDecel * d));
+    limit = Math.min(limit, Math.sqrt(allowed * allowed + 2 * decel * d));
   }
   return limit;
+}
+
+/** True if a stone lies within `distance` metres ahead. */
+function stoneWithin(view: AiView, ai: AiState, distance: number): boolean {
+  for (const o of ai.info.obstacles) {
+    if (!o.solid) continue;
+    const ahead = arcAhead(view.track, view.racer.progress.s, o.s);
+    if (ahead >= 0 && ahead <= distance) return true;
+  }
+  return false;
+}
+
+/** True if a speed bump lies within `distance` metres ahead. */
+function bumpWithin(view: AiView, ai: AiState, distance: number): boolean {
+  for (const o of ai.info.obstacles) {
+    if (!o.crossesRoad) continue;
+    const ahead = arcAhead(view.track, view.racer.progress.s, o.s);
+    if (ahead >= 0 && ahead <= distance) return true;
+  }
+  return false;
 }
 
 /** Speed to cross a speed bump near arc `s` (the cap when there is none there). */
 function bumpSpeed(view: AiView, ai: AiState, s: number, p: StatProfile): number {
   for (const o of ai.info.obstacles) {
-    if (o.crossesRoad && Math.abs(arcAhead(view.track, s, o.s)) <= R.speedSampleStep / 2) return p.topSpeed * R.bumpSpeedFraction;
+    if (o.crossesRoad && Math.abs(arcAhead(view.track, s, o.s)) <= R.speedSampleStep / 2) return p.topSpeed * ai.preset.bumpSpeedFraction;
   }
   return Infinity;
 }

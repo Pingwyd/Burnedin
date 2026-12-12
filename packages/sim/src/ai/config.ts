@@ -8,8 +8,11 @@ export interface AiPreset {
   lookAheadPerSpeed: number;
   /** Fraction of grip the AI plans to use in corners (0..1). Below the Wobble threshold = no Wobble from cornering. */
   caution: number;
-  /** Seconds between seeing a Wobble and tapping Correct. */
-  reactionDelay: number;
+  /** Seconds between seeing a Wobble and tapping Correct: drawn from this range once per Wobble. */
+  reactionDelayMin: number;
+  reactionDelayMax: number;
+  /** Chance (0..1) that a Correct tap it meant to make is missed; it tries again after the Correct cooldown. */
+  correctMissChance: number;
   /** Sideways wandering (m, largest offset from the line) and seconds between new offsets. */
   wander: number;
   wanderInterval: number;
@@ -17,12 +20,41 @@ export interface AiPreset {
   boostEagerness: number;
   /** Fraction (0..1) of the Racer's top speed the AI aims for. */
   speedFraction: number;
+  /** Taps Push by hand, as a player can (true), or leaves auto Push on (false). Hand-timed Push is a little stronger than auto. */
+  manualPush: boolean;
+  /** Manual Push timing: each tap comes after `pushInterval x (1 + a number in +-pushTimingJitter)`. The perfect window is +-0.1, so bigger jitter means weaker taps. */
+  pushTimingJitter: number;
+  /** Per bend, chance (0..1) that it goes in too hot: it plans to use `riskCaution` of grip instead of `caution`. */
+  riskChance: number;
+  /** Share of grip (above the Wobble threshold, so Wobble builds) it plans to use in a bend it goes in hot. */
+  riskCaution: number;
+  /** Per bend, chance (0..1) that it holds Boost into the bend instead of letting go on the straight. */
+  boostIntoCornerChance: number;
+  /** Gap (m) it leaves beyond the Tyre and obstacle edges when steering around an obstacle (allows for the kid). Smaller = a tighter line, and more near misses. */
+  obstacleClearance: number;
+  /** Fraction of top speed it aims for when crossing a speed bump (a bump adds Wobble in proportion to speed squared, so faster is riskier). */
+  bumpSpeedFraction: number;
+  /** Per bend, braking is drawn from this range as a multiple of the usual braking: above 1 it brakes later than the Tyre can slow down. */
+  brakeScaleMin: number;
+  brakeScaleMax: number;
 }
 
 export const AI_PRESETS: Record<AiSkill, AiPreset> = {
-  easy: { lookAheadBase: 3, lookAheadPerSpeed: 0.3, caution: 0.45, reactionDelay: 0.7, wander: 1.4, wanderInterval: 1.0, boostEagerness: 0.2, speedFraction: 0.62 },
-  medium: { lookAheadBase: 4, lookAheadPerSpeed: 0.4, caution: 0.6, reactionDelay: 0.4, wander: 0.7, wanderInterval: 1.2, boostEagerness: 0.6, speedFraction: 0.8 },
-  tough: { lookAheadBase: 5, lookAheadPerSpeed: 0.45, caution: 0.75, reactionDelay: 0.2, wander: 0.2, wanderInterval: 1.5, boostEagerness: 1, speedFraction: 1 },
+  easy: {
+    lookAheadBase: 3, lookAheadPerSpeed: 0.3, caution: 0.45, reactionDelayMin: 0.5, reactionDelayMax: 1.1, correctMissChance: 0.5,
+    wander: 1.4, wanderInterval: 1.0, boostEagerness: 0.2, speedFraction: 0.66, manualPush: false, pushTimingJitter: 0,
+    riskChance: 0.55, riskCaution: 1.3, boostIntoCornerChance: 1, obstacleClearance: 0.9, bumpSpeedFraction: 0.5, brakeScaleMin: 0.7, brakeScaleMax: 1.6,
+  },
+  medium: {
+    lookAheadBase: 4, lookAheadPerSpeed: 0.4, caution: 0.6, reactionDelayMin: 0.25, reactionDelayMax: 1.0, correctMissChance: 0.5,
+    wander: 0.7, wanderInterval: 1.2, boostEagerness: 0.6, speedFraction: 0.82, manualPush: true, pushTimingJitter: 0.2,
+    riskChance: 0.5, riskCaution: 1.3, boostIntoCornerChance: 0.8, obstacleClearance: 0.6, bumpSpeedFraction: 0.8, brakeScaleMin: 0.8, brakeScaleMax: 1.8,
+  },
+  tough: {
+    lookAheadBase: 4, lookAheadPerSpeed: 0.35, caution: 0.8, reactionDelayMin: 0.15, reactionDelayMax: 0.85, correctMissChance: 0.5,
+    wander: 0.2, wanderInterval: 1.5, boostEagerness: 1, speedFraction: 1, manualPush: true, pushTimingJitter: 0.18,
+    riskChance: 0.4, riskCaution: 1.3, boostIntoCornerChance: 0.7, obstacleClearance: 0.3, bumpSpeedFraction: 0.85, brakeScaleMin: 0.9, brakeScaleMax: 2.0,
+  },
 };
 
 /** The roster order of the three AI Racers (decisions #28, #30, #32): Chuka, Zara, Amara. */
@@ -30,6 +62,9 @@ export const AI_FIELD: readonly AiSkill[] = ["easy", "medium", "tough"];
 
 /** AI numbers that are the same at every skill level. See docs/tuning.md. */
 export const AI_RULES = {
+  /** A bend is a stretch of track with curvature (1/m) above this; two bends closer than `cornerMergeGap` (m) count as one. */
+  cornerCurvature: 0.05,
+  cornerMergeGap: 15,
   /** Curvature is measured over this many centreline points either side. */
   curvatureWindow: 3,
   /** Corner-speed check: spacing (m) of the samples and how far ahead (m) they reach. */
@@ -39,11 +74,10 @@ export const AI_RULES = {
   brakeDecel: 0.8,
   /** Curvature (1/m) below which the track counts as flat when sizing a corner speed, avoiding a divide by zero. */
   minCurvature: 0.001,
-  /** A speed bump ahead: aim for this fraction of top speed when crossing it. */
-  bumpSpeedFraction: 0.6,
-  /** Obstacles this far ahead (m) are steered around; and the gap (m) left beyond the Tyre and obstacle edges (allows for the kid). */
+  /** Obstacles this far ahead (m) are steered around. */
   obstacleLookAhead: 40,
-  obstacleClearance: 0.9,
+  /** Dodging: cost of each metre a line would sink into an obstacle's clearance, against 1 per metre moved off the wander offset. */
+  dodgeHitWeight: 10,
   /** Distance (m) behind the Tyre at which a passed obstacle stops mattering. */
   obstaclePassed: 1,
   /** Keep the target line this far (m) inside the wall. */
@@ -51,13 +85,18 @@ export const AI_RULES = {
   /** How fast the target line moves sideways (m/s) to dodge, and to wander. */
   lineRate: 3,
   wanderRate: 1,
-  /** Boost only if the next `boostStraightLength` metres bend less than `straightCurvature` (1/m); stop above `boostWobbleStop`; never start above `boostWobbleStart`. */
+  /** Boost only if the next `boostStraightLength` metres bend less than `straightCurvature` (1/m) and hold no speed bump; stop above `boostWobbleStop`; never start above `boostWobbleStart`. */
   boostStraightLength: 40,
-  straightCurvature: 0.02,
+  straightCurvature: 0.05,
   boostWobbleStart: 0.1,
   boostWobbleStop: 0.25,
   /** Lowest meter at which a fully eager (1.0) AI starts a Boost; less eager ones wait for more. */
   boostEagerMinMeter: 0.4,
+  /** No Boost start or hold with a stone this close ahead (m), unless it is Boosting into a bend on purpose. */
+  boostStoneLookAhead: 30,
+  /** Boosting into a bend: start once the bend's sharpest point is within this fraction of the distance the meter would carry the Boost, and only with at least this much meter. */
+  boostCarryFraction: 1,
+  boostCornerMinMeter: 0.3,
   /** Meter below which a Boost in progress is let go (it would stop by itself). */
   boostHoldMinMeter: 0.02,
   /** Wobble level the AI notices and reacts to. */
