@@ -1,6 +1,7 @@
 import type { Sim, SimEvent, Track } from "@burnedin/sim";
 import type { WebGLRenderer } from "three";
-import type { RaceRecord } from "../race/raceRecord";
+import { currentLap, type RaceRecord } from "../race/raceRecord";
+import { PAUSE_TEXT } from "../config/pauseUi";
 import type { FrameRateCap } from "../config/frameRate";
 import type { ReducedMotionPref } from "../config/accessibility";
 import type { MotionPreference } from "../accessibility/motionPreference";
@@ -106,10 +107,12 @@ export class UI {
   }
 
   /** The pause menu is up: freeze CSS animations and any edge flash in progress. */
-  showPauseMenu(): void {
+  showPauseMenu(sim: Sim): void {
     this.opts.root.classList.add("paused");
     this.edgeFlash.setPaused(true);
-    this.pauseMenu.show();
+    const lap = currentLap(sim.player, this.opts.lapCount);
+    const place = sim.positions()[PLAYER_INDEX]!;
+    this.pauseMenu.show(`${PAUSE_TEXT.lap} ${lap}/${this.opts.lapCount} · ${place}/${sim.racerCount}`);
   }
 
   showResumeCount(remaining: number): void {
@@ -132,7 +135,7 @@ export class UI {
 
   /** Bring the pause menu back after the settings screen closed. */
   returnToPauseMenu(): void {
-    this.pauseMenu.show();
+    this.pauseMenu.reshow();
   }
 
   /** Esc: closes the topmost screen (help, then settings). Returns false if there was nothing to close. */

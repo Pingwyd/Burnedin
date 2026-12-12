@@ -79,7 +79,7 @@ describe("InputState keyboard mapping", () => {
     expect(input.read(true).boost).toBe(false);
     key("keydown", "Escape");
     key("keydown", "KeyP");
-    expect(commands).toEqual(["pause", "pause"]);
+    expect(commands).toEqual(["togglePause", "togglePause"]);
   });
   it("Escape and P both send the pause command", () => {
     const input = new InputState();
@@ -87,6 +87,6 @@ describe("InputState keyboard mapping", () => {
     input.onCommand = (c) => commands.push(c);
     key("keydown", "Escape");
     key("keydown", "KeyP");
-    expect(commands).toEqual(["pause", "pause"]);
+    expect(commands).toEqual(["togglePause", "togglePause"]);
   });
 });

@@ -21,7 +21,7 @@ export type SettingsOrigin = "menu" | "game";
 /** Full-screen settings card with grouped rows. Changes apply immediately; Done or Esc closes. */
 export class SettingsScreen {
   readonly root = el("div", "settings hidden");
-  private readonly done = el("button", "primary", SETTINGS_TEXT.done);
+  private readonly done = el("button", "chunky primary", SETTINGS_TEXT.done);
   private readonly syncs: (() => void)[] = [];
   private origin: SettingsOrigin = "menu";
 

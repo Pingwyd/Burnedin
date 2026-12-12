@@ -16,7 +16,7 @@ export class InputState {
   private correctLatch = false;
   private steerLatch = 0;
   /** Called for one-shot keyboard commands (pause, reset, panel). */
-  onCommand: (cmd: "pause" | "reset" | "panel") => void = () => {};
+  onCommand: (cmd: "togglePause" | "reset" | "panel") => void = () => {};
   /** False while paused: only the pause key works, and other keys keep their normal browser behaviour (Space/Enter press buttons). */
   gameKeysEnabled = true;
 
@@ -31,7 +31,7 @@ export class InputState {
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && (t as HTMLInputElement).type !== "range"))) return;
     if (!this.gameKeysEnabled) {
-      if (!e.repeat && actionFor(e.code) === "pause") this.onCommand("pause");
+      if (!e.repeat && actionFor(e.code) === "togglePause") this.onCommand("togglePause");
       return;
     }
     if (e.repeat) {
@@ -53,10 +53,10 @@ export class InputState {
       case "correct":
         this.correctLatch = true;
         break;
-      case "pause":
+      case "togglePause":
       case "reset":
       case "panel":
-        this.onCommand(actionFor(e.code) as "pause" | "reset" | "panel");
+        this.onCommand(actionFor(e.code) as "togglePause" | "reset" | "panel");
         break;
     }
   }

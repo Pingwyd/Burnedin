@@ -5,14 +5,20 @@ export const PAUSE_CONFIG = {
   /** 0 = resume straight away. N (for example 3) = show an N-to-1 count first, with the game still frozen. */
   resumeCountSteps: 0,
   resumeStepMs: 700,
+  /** Restart needs a second tap within this time, so it is not hit by accident. */
+  restartConfirmMs: 3000,
 } as const;
 
 export const PAUSE_TEXT = {
-  title: "Paused",
-  resume: "Resume",
-  restart: "Restart race",
-  settings: "Settings",
-  help: "Help",
+  title: "PAUSED",
+  resume: "RESUME",
+  restart: "RESTART RACE",
+  restartConfirm: "TAP AGAIN TO RESTART",
+  settings: "SETTINGS",
+  help: "HELP",
+  /** Shown in the top-left banner. The Track has no name in the sim yet. */
+  trackName: "COMPOUND RUN",
+  lap: "LAP",
   pauseButtonLabel: "Pause",
   settingsButtonLabel: "Settings",
   fullscreenButtonLabel: "Fullscreen",
@@ -27,8 +33,8 @@ export interface SegmentOption<T> {
 
 /** Settings screen wording and choices. Each row's help line is one short sentence. */
 export const SETTINGS_TEXT = {
-  title: "Settings",
-  done: "Done",
+  title: "SETTINGS",
+  done: "BACK",
   controls: "Controls",
   display: "Display",
   accessibility: "Accessibility",

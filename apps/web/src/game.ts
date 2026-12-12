@@ -98,7 +98,7 @@ export class Game {
           this.input.releaseAll();
           this.input.gameKeysEnabled = false;
           this.loop?.stop();
-          this.ui.showPauseMenu();
+          this.ui.showPauseMenu(this.sim);
         },
         onResumeCount: (remaining) => this.ui.showResumeCount(remaining),
         onResume: () => {
@@ -110,7 +110,7 @@ export class Game {
       PAUSE_CONFIG,
     );
     this.input.onCommand = (cmd) => {
-      if (cmd === "pause") {
+      if (cmd === "togglePause") {
         if (!this.ui.closeTopOverlay()) this.pauseControl.toggle();
       } else if (cmd === "reset") this.reset();
       else this.ui.togglePanel();
@@ -140,10 +140,11 @@ export class Game {
     return this.pauseControl.paused;
   }
 
-  /** Toolbar settings button: pause (if allowed), then show the settings screen. Done returns to the game. */
+  /** Toolbar settings button: pause (if allowed), then show the settings screen. */
   private openSettingsFromGame(): void {
     this.pauseControl.pause();
-    this.ui.openSettings("game");
+    // Paused: Done / Esc go back to the pause menu. Not pausable (finish screen): it just closes.
+    this.ui.openSettings(this.pauseControl.paused ? "menu" : "game");
   }
 
   private settingsClosed(origin: "menu" | "game"): void {

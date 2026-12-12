@@ -263,7 +263,7 @@ Colours are hex numbers; any value is safe. Keep the Racer and the track readabl
 | same | `fpsRepaintMs`, `fpsSmoothing` | Dev FPS readout (shown in `pnpm dev` only) | any |
 | `apps/web/src/style.css` `:root` | `--touch-min` (48), `--steer-pad-height` (96), `--steer-pad-width`, `--push-size` (104), `--push-auto-size` (84), `--boost-size` (80), `--fix-size` (72), `--hud-width` (270) | Touch target and HUD sizes. Keep every tappable target at 48 px or more | 48 px and up |
 | same | other `:root` colour variables | HUD colours (state is never colour only: it also has text) | any |
-| `apps/web/src/config/keyBindings.ts` | `KEY_BINDINGS`, `PREVENT_DEFAULT_KEYS` | All keyboard bindings in one table (`KeyboardEvent.code`). Test checks no key is bound twice. Push = W / Up (manual mode only), Boost = Space (hold), Pause = Esc or P (Push mode moved to the settings screen, so P is free) | any free keys; keep Boost off keys held to "go faster" |
+| `apps/web/src/config/keyBindings.ts` | `KEY_BINDINGS`, `PREVENT_DEFAULT_KEYS` | All keyboard bindings in one table (`KeyboardEvent.code`). Test checks no key is bound twice. Push = W / Up (manual mode only), Boost = Space (hold), Pause = `togglePause`: Esc or P (one action, so a gamepad Start can join later; Push mode moved to the settings screen, so P is free) | any free keys; keep Boost off keys held to "go faster" |
 | `apps/web/src/config/frameRate.ts` | `FRAME_RATE_OPTIONS` (value, label, fps), `DEFAULT_FRAME_RATE` | Player frame-rate cap choices in the settings screen (Max / 60 / 30). `fps: 0` means draw every display refresh. Add an entry to offer another cap | fps 0, or 20 to 120; default `"max"` |
 | same | `FRAME_PACING.earlyToleranceMs`, `stallIntervals` | Pacing: how early a rAF callback may arrive and still draw (jitter); after a gap of this many cap intervals the schedule restarts | 0.5 to 3 ms; 2 to 10 |
 | `apps/web/src/config/race.ts` `RACE_TEXT` | every Circuit Race string (Lap label, toasts "Checkpoint", "Lap 2!", "Final lap!", "Missed checkpoint: go back", finish screen, "Race again") | Wording. Keep it short: toasts sit over the track | short phrases |
@@ -295,13 +295,15 @@ Colours are hex numbers; any value is safe. Keep the Racer and the track readabl
 | File | Setting | What it changes | Safe range |
 | --- | --- | --- | --- |
 | `apps/web/src/config/pauseUi.ts` `PAUSE_CONFIG` | `resumeCountSteps`, `resumeStepMs` | Resume behaviour. `0` (default) resumes straight away; `3` shows a 3-2-1 count first (game still frozen), `resumeStepMs` per number | steps 0 to 5; 500 to 1000 ms |
-| same | `PAUSE_TEXT` | Pause menu and toolbar button wording / accessible names | short phrases |
+| same | `PAUSE_TEXT` | Pause menu wording (uppercase labels), banner Track name (`trackName`, "COMPOUND RUN"), restart confirm text, toolbar accessible names |
+| same | `PAUSE_CONFIG.restartConfirmMs` | How long RESTART RACE stays armed after the first tap (second tap restarts) | 2000 to 5000 ms | short phrases |
 | same | `SETTINGS_TEXT` | Settings screen title, group names, row labels, one-line help and option labels. Add an option by adding an entry to a row's `options` | short phrases |
 | `apps/web/src/config/accessibility.ts` | `DEFAULT_REDUCED_MOTION`, `REDUCED_MOTION_CLASS` | Reduced motion default ("system" follows the device; "on"; "off") and the class on `<html>` that `style.css` keys off | n/a |
 | `apps/web/src/settings.ts` | `showFps` default | FPS meter default: on in dev builds, off in production builds | true / false |
 | `apps/web/src/game.ts` | `MAX_FRAME_SECONDS` (0.1) | Longest frame the sim is shown (a stall is shortened) | 0.05 to 0.25 s |
-| `apps/web/src/style.css` `:root` | `--pause-button-size` (56), `--pause-resume-height` (72), `--pause-card-width` (320), `--settings-card-width` (760), `--setting-button-min-width` (72) | Pause button in the top-right corner; the big Resume button; pause card; settings card; width of each setting choice. Keep every tappable target at 48 px or more | pause button 48 to 72 px; the settings card must fit 844 x 390 (it scrolls) |
-| `apps/web/src/style.css` | `.pausemenu`, `.settings` background alpha (0.6 / 0.78) | How strongly the scene is dimmed behind the menus | 0.4 to 0.9 |
+| `apps/web/src/style.css` `:root` | `--pause-button-size` (56), `--pause-button-height` (56), `--pause-resume-height` (76), `--pause-panel-width` (`clamp(260px, 33vw, 380px)`), `--pause-gap-min/max` (14 / 60), `--settings-card-width` (760), `--setting-button-min-width` (72) | Corner Pause button; pause-menu button heights (keep 56 px or more at 844 x 390); right-side panel width; the gap that sets RESTART RACE apart from the rest; settings card; width of each setting choice | panel 25% to 40% of the width; the whole stack must fit 390 px |
+| same | `--pause-dim` (0.35 black), `--pause-blur` (3 px), `--pause-panel-bg` | Dim and blur over the frozen race; panel colour. The backdrop swallows taps (no tap-to-resume) | dim 0.2 to 0.6; blur 0 to 6 px |
+| same | `--banner-slant` (22), `--chunky-*` (`bg`, `text`, `outline`, `outline-width` 3, `radius` 14, `shadow` 5, `press` 3) | Top-left slanted Track banner (accent colour); chunky button look shared by the pause menu and settings; press-down depth (off under reduced motion) | outline 2 to 4 px; radius 8 to 20 px |
 
 ## 7b. Racer contact feedback (bumps and scrapes)
 
