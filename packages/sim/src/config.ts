@@ -380,3 +380,24 @@ export const TRACK_RULES = {
   /** A speed bump spans the road: its half-length is this many road half-widths. */
   bumpHalfLengthInHalfWidths: 1,
 } as const;
+
+/**
+ * Racer-vs-Racer contact (decisions #29). Tyre vs Tyre is a bump (speed shared along the contact line, a
+ * Wobble nudge for a side hit); kid contact is a scrape (push apart and a slight drag).
+ * Never a Lost Tyre, a Collision state or Boost meter loss by itself. See docs/tuning.md.
+ */
+export const CONTACT_RULES = {
+  /** Closing speed (m/s) along the contact line below which Tyres only get pushed apart: no speed exchange, Wobble or event. */
+  bumpMinImpact: 0.5,
+  /** Share of the closing speed moved from the faster Tyre to the slower one per bump (0 = none, 0.5 = both end at the same speed). */
+  bumpSpeedShare: 0.2,
+  /** Seconds after a bump before the same two Racers can exchange speed or add Wobble again (they are still pushed apart). */
+  bumpCooldown: 0.3,
+  /** A contact is a rear hit for a Racer when the contact line is within this cosine of its heading (|cos| at or above it); otherwise a side hit. */
+  rearAlignment: 0.7,
+  /** Side hit: Wobble added per m/s of impact to the Racer that was hit, and the most one bump adds. A rear hit adds none. */
+  sideWobblePerImpact: 0.05,
+  sideWobbleMax: 0.25,
+  /** Kid scrape against another kid or Tyre: speed fraction lost per second. */
+  scrapeDrag: 0.5,
+} as const;

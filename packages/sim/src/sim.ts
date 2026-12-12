@@ -16,6 +16,7 @@ import { updateLostTyre, updateRecovering } from "./recovery";
 import { moveTyre, slewSteer, turnRate } from "./steering";
 import { updateWobble } from "./wobble";
 import { rankRacers } from "./ranking";
+import { createContactState, resolveRacerContacts, type ContactState } from "./racerContact";
 import { aiDecide, createAiState, type AiState, type AiView } from "./ai/controller";
 import type { AiSkill } from "./ai/config";
 
@@ -75,6 +76,7 @@ export class Sim {
   private readonly places: number[] = [];
   private readonly lapCount: number;
   private readonly countdownSeconds: number;
+  private contact: ContactState;
   private accumulator = 0;
   /** Sanitised inputs, one per Racer, reused every step. */
   private readonly inputs: SimInput[];
@@ -91,6 +93,7 @@ export class Sim {
     this.playerIndex = profiles.findIndex((_, i) => !this.aiSkills[i]);
     this.state_ = initialState(opts.track, profiles.length, this.countdownSeconds);
     this.aiStates = this.makeAiStates();
+    this.contact = createContactState(profiles.length);
     this.aiView = { track: opts.track, profile: profiles[0]!, racer: this.state_.racers[0]!, phase: this.state_.phase, leadOverPlayer: null };
     this.contexts = profiles.map((profile, index) => ({
       track: opts.track,
@@ -170,6 +173,7 @@ export class Sim {
       ctx.clock = this.state_;
     });
     this.aiStates = this.makeAiStates();
+    this.contact = createContactState(this.contexts.length);
     this.capturePrev();
     this.accumulator = 0;
     this.alpha = 0;
@@ -271,6 +275,10 @@ export class Sim {
       else if (r.racer === "LostTyre") updateLostTyre(ctx);
       else if (r.racer === "Recovering") updateRecovering(ctx);
       else stepAttached(ctx, this.inputs[i]!, pushPressed[i]!, correctPressed[i]!);
+    }
+    // The one rule that sees several Racers: after everyone has moved, before progress is measured.
+    resolveRacerContacts(s, this.track, this.contact, this.events);
+    for (const ctx of this.contexts) {
       updateProgress(ctx);
       updateLaps(ctx);
     }
@@ -284,6 +292,8 @@ export class Sim {
     const s = this.state_;
     v.profile = this.contexts[i]!.profile;
     v.racer = s.racers[i]!;
+    v.racers = s.racers;
+    v.index = i;
     v.phase = s.phase;
     v.leadOverPlayer = this.playerIndex < 0 ? null : (v.racer.race.progress - s.racers[this.playerIndex]!.race.progress) * this.track.length;
     return aiDecide(v, ai, this.aiInputs[i]!);
