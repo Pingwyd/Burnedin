@@ -15,6 +15,8 @@ export const KEY_BINDINGS = {
   pushMode: ["KeyP"],
   reset: ["KeyR"],
   panel: ["KeyT"],
+  /** Dev shortcut: mute or unmute all sound (handled in audio/audioSetup.ts, saved with the settings). */
+  mute: ["KeyM"],
 } as const;
 
 export type KeyAction = keyof typeof KEY_BINDINGS;

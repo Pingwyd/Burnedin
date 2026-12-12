@@ -1,6 +1,6 @@
 import type { SimEvent } from "@burnedin/sim";
 import { describe, expect, it } from "vitest";
-import type { SoundCue } from "../audio/soundCues";
+import { NO_SOUND, type SoundCue } from "../audio/soundCues";
 import { CONTACT_FEEDBACK } from "../config/contactFeedback";
 import { impactStrength, NO_OTHER_RACER, routeFeedbackEvents, type ContactEffects, type PuffKind } from "./contactRouting";
 
@@ -11,6 +11,7 @@ function recorder() {
     playerBump: (strength) => log.push(`shake ${strength.toFixed(2)}`),
   };
   const sound: SoundCue = {
+    ...NO_SOUND,
     bump: (impact) => log.push(`sound bump ${impact}`),
     scrape: () => log.push("sound scrape"),
     countdownTick: () => log.push("sound tick"),
