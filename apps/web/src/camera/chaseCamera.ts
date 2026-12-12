@@ -1,4 +1,5 @@
 import { clamp, wrapAngle } from "@burnedin/sim";
+import { createShake, stepShake, type ShakeOffset, type ShakeState } from "./cameraShake";
 import type { CameraTuning } from "./cameraTuning";
 
 /**
@@ -35,6 +36,9 @@ export interface ChaseCameraState {
   yawVel: number;
   /** Boost blend 0..1. */
   boost: number;
+  /** Bump shake. Applied to the output only, after every spring, so it never feeds back into them. */
+  shake: ShakeState;
+  shakeOffset: ShakeOffset;
 }
 
 export interface ChaseCameraOutput {
@@ -60,7 +64,7 @@ const TELEPORT_SLACK = 0.05;
 const MAX_FRAME_SECONDS = 0.1;
 
 export function createChaseCamera(): ChaseCameraState {
-  return { focusX: 0, focusZ: 0, prevTargetX: 0, prevTargetZ: 0, errVx: 0, errVz: 0, yaw: 0, yawVel: 0, boost: 0 };
+  return { focusX: 0, focusZ: 0, prevTargetX: 0, prevTargetZ: 0, errVx: 0, errVz: 0, yaw: 0, yawVel: 0, boost: 0, shake: createShake(), shakeOffset: { side: 0, up: 0 } };
 }
 
 /** Put the camera exactly behind the target with no motion (start of a run, restart). */
@@ -74,6 +78,8 @@ export function snapChaseCamera(cam: ChaseCameraState, target: ChaseTarget): voi
   cam.yaw = target.heading;
   cam.yawVel = 0;
   cam.boost = target.boosting ? 1 : 0;
+  cam.shake.amplitude = 0;
+  cam.shake.time = 0;
 }
 
 /** Closed-form step of a critically damped spring pulling `err` (velocity `vel`) to zero: the new error. */
@@ -128,9 +134,12 @@ export function stepChaseCamera(cam: ChaseCameraState, target: ChaseTarget, fram
   const yx = Math.cos(cam.yaw);
   const yz = Math.sin(cam.yaw);
   const back = tuning.distance + tuning.boostPullBack * cam.boost;
-  out.x = cam.focusX - yx * back;
-  out.y = tuning.height;
-  out.z = cam.focusZ - yz * back;
+  // Shake: sideways along the camera's right vector (-yz, yx) and up; the aim point stays put.
+  stepShake(cam.shake, dt, cam.shakeOffset);
+  const { side, up } = cam.shakeOffset;
+  out.x = cam.focusX - yx * back - yz * side;
+  out.y = tuning.height + up;
+  out.z = cam.focusZ - yz * back + yx * side;
   out.lookX = cam.focusX + yx * tuning.lookAhead;
   out.lookY = tuning.lookHeight;
   out.lookZ = cam.focusZ + yz * tuning.lookAhead;

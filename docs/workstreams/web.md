@@ -70,3 +70,16 @@ Measure on a real phone over the LAN (FPS readout is on in `pnpm dev`), then plu
 
 ## Suggested next task (after AI Racers)
 Racer bumping visuals once Core adds `racerContact` (event filtering is already in place), then measure on a real phone, then the sprite sheet for the kid.
+
+## Racer contact feedback (bumps and scrapes)
+Added after the AI Racers round. Racer bumps and scrapes now show as dust puffs, the player's own bumps shake the camera (or flash the screen edges under reduced motion), and sound cues are stubbed.
+- `config/contactFeedback.ts`: `CONTACT_FEEDBACK`, `DUST_PUFF`, `CAMERA_SHAKE`, `EDGE_FLASH` (tuning.md section 7b).
+- `feedback/contactRouting.ts`: `routeFeedbackEvents(events, count, effects, sound)`: the one routing point (tested). Puffs for any Racer; shake/flash/sound only `racer === 0`. A bump arrives for both Racers, so only the lower index draws the puff. `kidScrape` (wall/stone) and `racerScrape` give a light puff and `sound.scrape()`; scrapes never shake. Also forwards `countdownTick` and `raceStarted` to the sound cues.
+- `feedback/puffPool.ts` (pure, tested fixed pool of flat Float32Arrays), `dustPuffView.ts` (one `Points`, a tiny soft-disc shader, no fog, one draw call), `contactFeedback.ts` (positions: between the two Tyres for a bump, at the kid for a scrape; picks shake vs flash by reduced motion; low effects scales particle count).
+- `camera/cameraShake.ts` + `chaseCamera.ts`: shake is added to the output position only after the springs (aim point and springs are untouched), decays to exactly 0. Tested.
+- `audio/soundCues.ts`: `SoundCue` (`bump(impact)`, `scrape()`, `countdownTick()`, `raceStarted()`), `NO_SOUND`. `Game.sound` is the slot the Audio lane assigns.
+- `ui/edgeFlash.ts` + `.edgeflash` CSS: reduced-motion stand-in. `settings.lowEffects` + toolbar "FX Full/Low" (new; there was no low-effects setting before).
+- Dev only: `window.burnedin.devContact.bump(a, b, impact)` and `.scrape(a)` fire fake contacts (dev builds only).
+- Gotchas: puffs use interpolated poses at the frame the events drain (fine at 60 Hz). The toolbar is one row taller now (FX); on a 390 px-high phone it still clears the HUD but is getting full, so a future settings sheet would be better. `.claude/launch.json` is local, not committed.
+- Checked: desktop-size and 844x390 screenshots of a bump puff between two Racers, a scrape puff, and the reduced-motion edge flash with the camera staying still; camera y oscillates by about +-0.1 m for a full bump. Frame rate in the embedded browser pane (software GL) reads 22 to 60 fps with and without puffs, so it cannot say how a budget phone does: test on a real phone.
+- Suggested next task: Audio lane implements `SoundCue`; Web adds a settings sheet for FPS/FX/Push, and tests puffs on a real Android phone.

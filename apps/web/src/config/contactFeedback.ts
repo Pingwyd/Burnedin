@@ -28,6 +28,11 @@ export const DUST_PUFF = {
   lifeJitter: 0.3,
   /** Start speed (m/s) outwards from the contact point at full strength, and upwards drift. */
   spread: 1.6,
+  /** Each particle gets at least this share of the spread / rise speed (the rest is random). */
+  minSpeedShare: 0.4,
+  minRiseShare: 0.5,
+  /** Random size variation per particle (+- fraction). */
+  sizeJitter: 0.2,
   rise: 0.8,
   /** Per-second speed loss (0 = none, 1 = stops in a second) so the puff hangs in the air. */
   drag: 3,
