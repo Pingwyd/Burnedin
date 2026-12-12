@@ -329,6 +329,19 @@ export const RACE_RULES = {
   countdownSeconds: 3,
   /** Finished: the Tyre slows at this rate (m/s²) until it stops. */
   finishedDrag: 4,
+  /** Racers in a Circuit Race: the player plus 3 AI (decisions #28). */
+  maxRacers: 4,
+  /**
+   * Default start grid, used by a Track that defines none. Slot i is for Racer i:
+   * `back` metres behind the start line along the track, `lateral` metres left of
+   * the centreline (negative = right). Slot 0 (the player) is on the line.
+   */
+  startGrid: [
+    { back: 0, lateral: 0 },
+    { back: 2.5, lateral: 1.8 },
+    { back: 2.5, lateral: -1.8 },
+    { back: 5, lateral: 0 },
+  ],
 } as const;
 
 /** Per-kind obstacle numbers. Added to every Obstacle of that kind when a Track is built. */

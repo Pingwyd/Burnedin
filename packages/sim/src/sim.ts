@@ -1,6 +1,6 @@
 import { DEFAULT_PROFILE, RACE_RULES, SIM_CONSTANTS, type StatProfile } from "./config";
 import { clamp } from "./math";
-import { sampleTrack, type Track } from "./track";
+import { sampleTrack, type GridSlot, type Track } from "./track";
 import type { ObstacleStatus, RacerSim, SimEvent, SimInput, SimState } from "./types";
 import { NEUTRAL_INPUT } from "./types";
 import type { RacerContext } from "./context";
@@ -15,6 +15,7 @@ import { setRacer, transitionAttached } from "./racerState";
 import { updateLostTyre, updateRecovering } from "./recovery";
 import { moveTyre, slewSteer, turnRate } from "./steering";
 import { updateWobble } from "./wobble";
+import { rankRacers } from "./ranking";
 
 const { dt } = SIM_CONSTANTS;
 
@@ -55,6 +56,8 @@ export class Sim {
   private state_: SimState;
   private readonly contexts: RacerContext[];
   private readonly events: SimEvent[] = [];
+  private readonly rankOrder: number[] = [];
+  private readonly places: number[] = [];
   private readonly lapCount: number;
   private readonly countdownSeconds: number;
   private accumulator = 0;
@@ -67,6 +70,7 @@ export class Sim {
     this.countdownSeconds = opts.countdown ?? RACE_RULES.countdownSeconds;
     const profiles = opts.profiles ?? [opts.profile ?? { ...DEFAULT_PROFILE }];
     if (profiles.length === 0) throw new Error("A Sim needs at least one Racer");
+    if (profiles.length > opts.track.startGrid.length) throw new Error(`The start grid has ${opts.track.startGrid.length} slots for ${profiles.length} Racers`);
     this.state_ = initialState(opts.track, profiles.length, this.countdownSeconds);
     this.contexts = profiles.map((profile, index) => ({
       track: opts.track,
@@ -103,6 +107,18 @@ export class Sim {
   /** Stat profile of Racer `index`. */
   profileOf(index: number): StatProfile {
     return this.contexts[index]!.profile;
+  }
+
+  /** Racer indices from first place to last (Finished Racers by finish time, the rest by race progress). Reused array: read, do not keep. */
+  order(): readonly number[] {
+    return rankRacers(this.state_.racers, this.rankOrder);
+  }
+
+  /** Each Racer's place, 1 = first: `positions()[i]` is Racer i's place. Reused array: read, do not keep. */
+  positions(): readonly number[] {
+    const order = this.order();
+    for (let place = 0; place < order.length; place++) this.places[order[place]!] = place + 1;
+    return this.places;
   }
 
   get state(): SimState {
@@ -280,7 +296,7 @@ function emptyPose(): PrevPose {
 
 function initialState(track: Track, racerCount: number, countdownSeconds: number): SimState {
   const racers: RacerSim[] = [];
-  for (let i = 0; i < racerCount; i++) racers.push(initialRacer(track));
+  for (let i = 0; i < racerCount; i++) racers.push(initialRacer(track, track.startGrid[i]!));
   return {
     tick: 0,
     phase: countdownSteps(countdownSeconds) > 0 ? "Countdown" : "Racing",
@@ -290,9 +306,12 @@ function initialState(track: Track, racerCount: number, countdownSeconds: number
   };
 }
 
-function initialRacer(track: Track): RacerSim {
-  const start = sampleTrack(track, track.startArc);
-  const heading = Math.atan2(start.tangent.y, start.tangent.x);
+function initialRacer(track: Track, slot: GridSlot): RacerSim {
+  const arc = track.startArc - slot.back;
+  const at = sampleTrack(track, arc);
+  const heading = Math.atan2(at.tangent.y, at.tangent.x);
+  // Left of travel in a y-down world is (ty, -tx).
+  const start = { x: at.x + at.tangent.y * slot.lateral, y: at.y - at.tangent.x * slot.lateral };
   return {
     racer: "Ready",
     stateTime: 0,
@@ -313,9 +332,9 @@ function initialRacer(track: Track): RacerSim {
     wallSliding: false,
     kidScraping: false,
     obstacleStatus: track.obstacles.map((): ObstacleStatus => 0),
-    progress: { s: track.startArc, lateral: 0 },
-    trackIndex: track.startArc,
+    progress: { s: arc, lateral: slot.lateral },
+    trackIndex: Math.round(arc),
     stats: { distance: 0, cleanCorners: 0, nearMisses: 0, wobblesSaved: 0, collisions: 0, lostTyres: 0, pushes: 0 },
-    race: { lap: 0, nextCheckpoint: 0, lastArc: track.startArc, lapStartTime: 0, progress: 0, finishTime: null },
+    race: { lap: 0, nextCheckpoint: 0, lastArc: arc, lapStartTime: 0, progress: 0, finishTime: null },
   };
 }

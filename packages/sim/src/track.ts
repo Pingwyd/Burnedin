@@ -1,4 +1,4 @@
-import { OBSTACLE_TEMPLATES, SIM_RULES, TRACK_RULES, type ObstacleKind, type ObstacleTemplate } from "./config";
+import { OBSTACLE_TEMPLATES, RACE_RULES, SIM_RULES, TRACK_RULES, type ObstacleKind, type ObstacleTemplate } from "./config";
 import type { Vec2 } from "./math";
 
 /** An obstacle is a capsule: a segment a-b grown by `radius` (a circle when a == b). */
@@ -8,8 +8,16 @@ export interface Obstacle extends ObstacleTemplate {
   b: Vec2;
 }
 
+/** A start position: metres behind the start line, and metres left of the centreline (negative = right). */
+export interface GridSlot {
+  back: number;
+  lateral: number;
+}
+
 export interface Track {
   halfWidth: number;
+  /** Start slots by Racer index. */
+  startGrid: GridSlot[];
   /** Arc length (m) of the start/finish line; the Racer starts on it. */
   startArc: number;
   /** Arc length (m) of each Checkpoint, in the order a Lap must pass them. Empty means no Lap rules. */
@@ -28,6 +36,8 @@ export interface TrackDef {
   halfWidth: number;
   /** Arc length (m) of the start/finish line. Defaults to SIM_RULES.startArc. */
   startArc?: number;
+  /** Start grid by Racer index. Defaults to RACE_RULES.startGrid. */
+  startGrid?: GridSlot[];
   /** Checkpoints as fractions (0..1, strictly rising) of the Lap measured from the start line. */
   checkpoints?: number[];
   /** Control points of a closed Catmull-Rom spline. */
@@ -91,7 +101,7 @@ export function buildTrack(def: TrackDef): Track {
     acc += Math.hypot(b.x - a.x, b.y - a.y);
   }
   const startArc = def.startArc ?? SIM_RULES.startArc;
-  const track: Track = { halfWidth: def.halfWidth, startArc, checkpoints: [], points, tangents, arc, length: acc, obstacles: [] };
+  const track: Track = { halfWidth: def.halfWidth, startGrid: def.startGrid ?? RACE_RULES.startGrid.map((slot) => ({ ...slot })), startArc, checkpoints: [], points, tangents, arc, length: acc, obstacles: [] };
   let lastFraction = 0;
   for (const f of def.checkpoints ?? []) {
     if (!(f > lastFraction && f < 1)) throw new Error(`Checkpoints must rise strictly between 0 and 1 (got ${f} after ${lastFraction})`);

@@ -111,5 +111,5 @@ function raceProgress(ctx: RacerContext): number {
   const baseArc = track.startArc + base;
   const offset = wrapDelta(s.progress.s - baseArc, track.length);
   const lapDistance = base + Math.min(offset, cap - base);
-  return Math.max(0, r.lap + lapDistance / track.length);
+  return r.lap + lapDistance / track.length;
 }
