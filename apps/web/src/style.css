@@ -49,6 +49,10 @@
   --chunky-press: 3px;
   --settings-card-width: 760px;
   --setting-button-min-width: 72px;
+  --slider-height: 48px;
+  --slider-width: 220px;
+  --slider-thumb: 32px;
+  --volume-value-width: 52px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {
@@ -172,7 +176,7 @@ button.chunky.armed { background: var(--bad); }
 .pausestatus { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .resumecount { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: var(--countdown-size); font-weight: 900; color: var(--accent); text-shadow: 0 3px 0 #000; }
 /* While paused the left HUD column and race strip are hidden, so the banner has the corner to itself. */
-#ui.paused .hud, #ui.paused .racehud { visibility: hidden; }
+#ui.paused .hud, #ui.paused .racehud, #ui.paused .steerpad { visibility: hidden; }
 
 /* Settings screen */
 .settings { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: calc(var(--safe-t) + 6px) calc(var(--safe-r) + 8px) calc(var(--safe-b) + 6px) calc(var(--safe-l) + 8px); background: rgba(0,0,0,0.6); backdrop-filter: blur(var(--pause-blur)); }
@@ -192,6 +196,14 @@ button.chunky.armed { background: var(--bad); }
 .segbtn .check { display: none; font-weight: 900; }
 .segbtn.on { background: var(--accent); color: #231a00; font-weight: 800; }
 .segbtn.on .check { display: inline; }
+
+/* Volume rows: -/+ buttons around a big slider, value as a number */
+.volcontrol { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.volstep { width: var(--touch-min); min-width: var(--touch-min); padding: 0; font-size: 24px; font-weight: 900; border-width: var(--chunky-outline-width); border-radius: var(--chunky-radius); }
+.volslider { width: var(--slider-width); height: var(--slider-height); accent-color: var(--accent); touch-action: pan-y; margin: 0; }
+.volslider::-webkit-slider-thumb { width: var(--slider-thumb); height: var(--slider-thumb); }
+.volslider::-moz-range-thumb { width: var(--slider-thumb); height: var(--slider-thumb); }
+.volvalue { width: var(--volume-value-width); text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
 
 /* Paused: freeze CSS animations (blinking, toasts, pop). */
 #ui.paused *, #ui.paused *::before, #ui.paused *::after { animation-play-state: paused !important; }

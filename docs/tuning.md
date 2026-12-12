@@ -296,6 +296,8 @@ Colours are hex numbers; any value is safe. Keep the Racer and the track readabl
 | --- | --- | --- | --- |
 | `apps/web/src/config/pauseUi.ts` `PAUSE_CONFIG` | `resumeCountSteps`, `resumeStepMs` | Resume behaviour. `0` (default) resumes straight away; `3` shows a 3-2-1 count first (game still frozen), `resumeStepMs` per number | steps 0 to 5; 500 to 1000 ms |
 | same | `PAUSE_TEXT` | Pause menu wording (uppercase labels), banner Track name (`trackName`, "COMPOUND RUN"), restart confirm text, toolbar accessible names |
+| `apps/web/src/config/soundSettingsUi.ts` `SOUND_UI` | `volumeStep` (0.1), `previewThrottleMs` (150), `previewCue` ("checkpoint") | Settings-screen Sound group: step of the sliders and -/+ buttons; gap between preview blips while dragging; the `SoundCue` played after a volume change | step 0.05 to 0.25; 100 to 400 ms; any `SoundCue` method with no arguments |
+| `apps/web/src/style.css` `:root` | `--slider-height` (48), `--slider-width` (220), `--slider-thumb` (32), `--volume-value-width` (52) | Volume slider size; keep the height at 48 px or more | height 48 to 64 px; width 160 to 280 px |
 | same | `PAUSE_CONFIG.restartConfirmMs` | How long RESTART RACE stays armed after the first tap (second tap restarts) | 2000 to 5000 ms | short phrases |
 | same | `SETTINGS_TEXT` | Settings screen title, group names, row labels, one-line help and option labels. Add an option by adding an entry to a row's `options` | short phrases |
 | `apps/web/src/config/accessibility.ts` | `DEFAULT_REDUCED_MOTION`, `REDUCED_MOTION_CLASS` | Reduced motion default ("system" follows the device; "on"; "off") and the class on `<html>` that `style.css` keys off | n/a |

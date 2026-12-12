@@ -2,6 +2,8 @@ import type { Sim, SimEvent, Track } from "@burnedin/sim";
 import type { WebGLRenderer } from "three";
 import { currentLap, type RaceRecord } from "../race/raceRecord";
 import { PAUSE_TEXT } from "../config/pauseUi";
+import type { AudioControl } from "../audio/audioControl";
+import { SoundSettings } from "./soundSettings";
 import type { FrameRateCap } from "../config/frameRate";
 import type { ReducedMotionPref } from "../config/accessibility";
 import type { MotionPreference } from "../accessibility/motionPreference";
@@ -32,6 +34,10 @@ export interface UIOptions {
   input: InputState;
   renderer: WebGLRenderer;
   motion: MotionPreference;
+  /** Sound layer seam (settings changes call `applySettings`). */
+  audio: AudioControl;
+  /** Plays the short volume-preview cue. */
+  playPreview(): void;
   lapCount: number;
   racerCount: number;
   track: Track;
@@ -80,9 +86,13 @@ export class UI {
       onSettings: () => this.openSettings("menu"),
       onHelp: () => this.help.show(),
     });
+    const sound = new SoundSettings(settings, opts.audio, opts.playPreview);
     this.settingsScreen = new SettingsScreen(
       settings,
       {
+        setSoundOn: (on) => sound.setMuted(!on),
+        setVolume: (key, value) => sound.setVolume(key, value),
+        stepVolume: (key, direction) => sound.step(key, direction),
         setPushMode: (auto) => this.setPushMode(auto),
         setFrameRate: (cap) => this.setFrameRate(cap),
         setLowEffects: (low) => this.setLowEffects(low),
@@ -136,6 +146,11 @@ export class UI {
   /** Bring the pause menu back after the settings screen closed. */
   returnToPauseMenu(): void {
     this.pauseMenu.reshow();
+  }
+
+  /** Re-sync the settings screen with the saved settings (M key mute). */
+  refreshSettings(): void {
+    this.settingsScreen.refresh();
   }
 
   /** Esc: closes the topmost screen (help, then settings). Returns false if there was nothing to close. */

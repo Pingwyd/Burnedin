@@ -35,9 +35,17 @@ export interface SegmentOption<T> {
 export const SETTINGS_TEXT = {
   title: "SETTINGS",
   done: "BACK",
+  sound: "Sound",
   controls: "Controls",
   display: "Display",
   accessibility: "Accessibility",
+  soundOn: {
+    label: "Sound",
+    help: "All game sound. The M key also mutes.",
+    options: onOff(),
+  },
+  masterVolume: { label: "Master volume", help: "Overall loudness." },
+  sfxVolume: { label: "Effects volume", help: "Rolling, bumps, Boost and the race cues." },
   push: {
     label: "Push mode",
     help: "Auto pushes for you. Manual: you tap PUSH (W / ↑) to keep the Tyre rolling.",

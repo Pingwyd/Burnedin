@@ -22,8 +22,8 @@ Keep `SoundCue` and the routing. Replace `SfxPlayer.play(name, gain, pitch)` wit
 
 ## Gotchas
 - **Mobile unlock:** Chrome only counts `pointerup`, `touchend` and `keydown` (not touch `pointerdown`) as a gesture, so `audioSetup.ts` listens to all four until the context is `running`.
-- **Pause seam:** the pause menu session should call `audio.engine.suspend()` on pause and `resume()` on unpause. The tab-hidden silence is separate (`setHidden`), so showing the tab never undoes a pause. `installAudio` returns the handle; `Game.sound` only holds the cues, so pass the handle (or `engine`) to the pause code.
-- **Settings seam:** the settings screen sets `settings.masterVolume / sfxVolume / muted`, saves, then calls `audio.applySettings()`.
+- **Pause seam (done):** `audio/audioControl.ts` `AudioControl { suspend, resume, applySettings }`; `pause/pauseAudio.ts` wraps the pause hooks (suspend on pause, resume only when the game itself resumes). `main.ts` sets `game.audio`. Originally: the pause menu should call `audio.engine.suspend()` on pause and `resume()` on unpause. The tab-hidden silence is separate (`setHidden`), so showing the tab never undoes a pause. `installAudio` returns the handle; `Game.sound` only holds the cues, so pass the handle (or `engine`) to the pause code.
+- **Settings seam (done):** the Sound group (top of the settings screen) goes through `ui/soundSettings.ts` (save, `applySettings`, throttled preview blip). Originally: the settings screen sets `settings.masterVolume / sfxVolume / muted`, saves, then calls `audio.applySettings()`.
 - Throttles use the audio clock, so stepping frames by hand faster than real time drops repeated cues (expected).
 - Tests use a fake `AudioContext`; real sound output is untested by machine, only by ear.
 

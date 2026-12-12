@@ -8,6 +8,9 @@ import { createFrameLoop, type FrameLoop } from "./engine/frameLoop";
 import { minFrameMs } from "./config/frameRate";
 import { MotionPreference } from "./accessibility/motionPreference";
 import { PAUSE_CONFIG } from "./config/pauseUi";
+import { NO_AUDIO_CONTROL, type AudioControl } from "./audio/audioControl";
+import { SOUND_UI } from "./config/soundSettingsUi";
+import { withPauseAudio } from "./pause/pauseAudio";
 import { PauseController } from "./pause/pauseController";
 import { createCamera, createScene } from "./engine/createScene";
 import { InputState } from "./input";
@@ -61,6 +64,14 @@ export class Game {
   private appliedFov = 0;
   /** Sound hooks; the Audio lane replaces this with a real implementation. */
   sound: SoundCue = NO_SOUND;
+  /** Pause and settings use this seam; main.ts assigns the real one. */
+  audio: AudioControl = NO_AUDIO_CONTROL;
+  /** Stable forwarder, so the UI built in the constructor follows a later `audio` assignment. */
+  private readonly audioForwarder: AudioControl = {
+    suspend: () => this.audio.suspend(),
+    resume: () => this.audio.resume(),
+    applySettings: () => this.audio.applySettings(),
+  };
   private readonly contactFeedback = new ContactFeedback(
     this.poses,
     { lowEffects: () => this.settings.lowEffects, reducedMotion: () => this.motion.reduced },
@@ -77,6 +88,8 @@ export class Game {
       input: this.input,
       renderer: this.gameRenderer.renderer,
       motion: this.motion,
+      audio: this.audioForwarder,
+      playPreview: () => this.sound[SOUND_UI.previewCue](),
       lapCount: this.lapCount,
       racerCount: this.racerCount,
       track: this.track,
@@ -92,7 +105,8 @@ export class Game {
       onSettingsClosed: (origin) => this.settingsClosed(origin),
     });
     this.pauseControl = new PauseController(
-      {
+      withPauseAudio(
+        {
         // The finish screen has its own Race again button; pausing there would only get in the way.
         canPause: () => this.sim.state.racers[PLAYER_INDEX]!.race.finishTime === null,
         onPause: () => {
@@ -107,7 +121,9 @@ export class Game {
           this.ui.hidePauseUi();
           this.loop?.start();
         },
-      },
+        },
+        this.audioForwarder,
+      ),
       PAUSE_CONFIG,
     );
     this.input.onCommand = (cmd) => {
@@ -135,6 +151,11 @@ export class Game {
       () => minFrameMs(this.settings.frameRate),
     );
     this.loop.start();
+  }
+
+  /** The M key changed a setting outside the settings screen. */
+  refreshSettingsScreen(): void {
+    this.ui.refreshSettings();
   }
 
   get paused(): boolean {

@@ -17,9 +17,9 @@ export interface AudioHandle {
 /**
  * Wires sound into the page: unlocks the AudioContext on the first gesture, silences it while the tab is hidden,
  * and handles the dev mute key. Returns the cues to assign to `Game.sound`.
- * The pause menu calls `handle.engine.suspend()` and `resume()`.
+ * Pause calls `suspend()` and `resume()` through `AudioControl` (see `audioControl.ts`). `onSettingsChanged` runs after the M key.
  */
-export function installAudio(settings: Settings, target: Window = window): AudioHandle {
+export function installAudio(settings: Settings, target: Window = window, onSettingsChanged: () => void = () => {}): AudioHandle {
   const engine = new AudioEngine();
   const cues = new WebAudioSoundCues(engine);
   const applySettings = (): void => engine.setVolumes(settings);
@@ -38,6 +38,7 @@ export function installAudio(settings: Settings, target: Window = window): Audio
     settings.muted = !settings.muted;
     saveSettings(settings);
     applySettings();
+    onSettingsChanged();
   });
   return { engine, cues, applySettings };
 }
