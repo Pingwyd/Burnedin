@@ -48,7 +48,7 @@ Settled decisions for Burnedin, newest round last. The full spec is [design/mast
 ## Round 6 — 12 Dec 2026 (AI Racers)
 
 28. **Field size:** a Circuit Race is the player plus 3 AI Racers (4 Racers).
-29. **No Racer-vs-Racer contact** in the first AI version (Racers pass through each other); bumping is the very next task.
+29. **Racer contact:** ~~no contact in the first AI version~~ Done 12 Dec 2026: Tyres bump (pushed apart, a share of speed exchanged, a side hit adds a little Wobble but never starts a Lost Tyre from calm); kid contact is a scrape like #26; no contact in the Countdown or for Lost Tyre, Recovering or Finished Racers; the AI passes and never deliberately rams the player.
 30. **AI skill:** the 3 AI Racers are easy, medium and tough; no difficulty menu yet.
 31. **Catch-up (rubber banding):** an AI Racer may ease off slightly when far ahead of the player; it never exceeds its own normal limits when behind.
 32. **AI look for now:** the placeholder figure in different shirt and Tyre colours, with roster names (Chuka, Zara, Amara) shown above them.
