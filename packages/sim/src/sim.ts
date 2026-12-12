@@ -1,5 +1,5 @@
 import { DEFAULT_PROFILE, RACE_RULES, SIM_CONSTANTS, type StatProfile } from "./config";
-import { clamp } from "./math";
+import { clamp, deriveSeed } from "./math";
 import { sampleTrack, type GridSlot, type Track } from "./track";
 import type { ObstacleStatus, RacerSim, SimEvent, SimInput, SimState } from "./types";
 import { NEUTRAL_INPUT } from "./types";
@@ -16,6 +16,8 @@ import { updateLostTyre, updateRecovering } from "./recovery";
 import { moveTyre, slewSteer, turnRate } from "./steering";
 import { updateWobble } from "./wobble";
 import { rankRacers } from "./ranking";
+import { aiDecide, createAiState, type AiState, type AiView } from "./ai/controller";
+import type { AiSkill } from "./ai/config";
 
 const { dt } = SIM_CONSTANTS;
 
@@ -29,6 +31,13 @@ export interface SimOptions {
   lapCount?: number;
   /** Seconds of 3-2-1 before Go. Defaults to RACE_RULES.countdownSeconds; 0 starts at once. */
   countdown?: number;
+  /**
+   * AI skill per Racer index; null or missing means a human-driven Racer (its input comes from `step`).
+   * An AI Racer's input comes from the AI controller and the matching entry given to `step` is ignored.
+   */
+  ai?: readonly (AiSkill | null | undefined)[];
+  /** Seed for the AI Racers' randomness; the same seed and inputs replay the same race. Default 0. */
+  seed?: number;
 }
 
 /** Pose at the previous tick, for render interpolation. */
@@ -56,6 +65,12 @@ export class Sim {
   private state_: SimState;
   private readonly contexts: RacerContext[];
   private readonly events: SimEvent[] = [];
+  private readonly aiSkills: readonly (AiSkill | null | undefined)[];
+  private readonly seed: number;
+  private aiStates: (AiState | null)[] = [];
+  /** Index of the first human Racer: the one AI Racers ease off for. -1 if every Racer is AI. */
+  private readonly playerIndex: number;
+  private readonly aiView: AiView;
   private readonly rankOrder: number[] = [];
   private readonly places: number[] = [];
   private readonly lapCount: number;
@@ -71,7 +86,12 @@ export class Sim {
     const profiles = opts.profiles ?? [opts.profile ?? { ...DEFAULT_PROFILE }];
     if (profiles.length === 0) throw new Error("A Sim needs at least one Racer");
     if (profiles.length > opts.track.startGrid.length) throw new Error(`The start grid has ${opts.track.startGrid.length} slots for ${profiles.length} Racers`);
+    this.aiSkills = opts.ai ?? [];
+    this.seed = opts.seed ?? 0;
+    this.playerIndex = profiles.findIndex((_, i) => !this.aiSkills[i]);
     this.state_ = initialState(opts.track, profiles.length, this.countdownSeconds);
+    this.aiStates = this.makeAiStates();
+    this.aiView = { track: opts.track, profile: profiles[0]!, racer: this.state_.racers[0]!, phase: this.state_.phase, leadOverPlayer: null };
     this.contexts = profiles.map((profile, index) => ({
       track: opts.track,
       lapCount: this.lapCount,
@@ -83,7 +103,20 @@ export class Sim {
     }));
     this.prevPoses = profiles.map(() => emptyPose());
     this.inputs = profiles.map(() => ({ ...NEUTRAL_INPUT }));
+    for (let i = 0; i < profiles.length; i++) this.aiInputs.push({ ...NEUTRAL_INPUT });
     this.capturePrev();
+  }
+
+  private makeAiStates(): (AiState | null)[] {
+    return this.state_.racers.map((_, i) => {
+      const skill = this.aiSkills[i];
+      return skill ? createAiState(this.track, skill, deriveSeed(this.seed, i)) : null;
+    });
+  }
+
+  /** True if Racer `index` is driven by the AI controller. */
+  isAi(index: number): boolean {
+    return this.aiStates[index] !== null && this.aiStates[index] !== undefined;
   }
 
   /** Number of Racers. */
@@ -136,6 +169,7 @@ export class Sim {
       ctx.state = this.state_.racers[i]!;
       ctx.clock = this.state_;
     });
+    this.aiStates = this.makeAiStates();
     this.capturePrev();
     this.accumulator = 0;
     this.alpha = 0;
@@ -208,7 +242,7 @@ export class Sim {
     const pushPressed: boolean[] = this.pressed.push;
     const correctPressed: boolean[] = this.pressed.correct;
     for (let i = 0; i < this.contexts.length; i++) {
-      const raw = given[i] ?? NEUTRAL_INPUT;
+      const raw = this.aiInput(i) ?? given[i] ?? NEUTRAL_INPUT;
       const input = this.inputs[i]!;
       input.steer = clamp(Number.isFinite(raw.steer) ? raw.steer : 0, -1, 1);
       input.push = raw.push;
@@ -242,6 +276,20 @@ export class Sim {
     }
   }
 
+  /** The AI's input for Racer `i` this step, or null if a human drives it. */
+  private aiInput(i: number): SimInput | null {
+    const ai = this.aiStates[i];
+    if (!ai) return null;
+    const v = this.aiView;
+    const s = this.state_;
+    v.profile = this.contexts[i]!.profile;
+    v.racer = s.racers[i]!;
+    v.phase = s.phase;
+    v.leadOverPlayer = this.playerIndex < 0 ? null : (v.racer.race.progress - s.racers[this.playerIndex]!.race.progress) * this.track.length;
+    return aiDecide(v, ai, this.aiInputs[i]!);
+  }
+
+  private readonly aiInputs: SimInput[] = [];
   private readonly pressed = { push: [] as boolean[], correct: [] as boolean[] };
 
   /** One countdown step: tick events on whole seconds, then Go. Time stays 0 so the timers start at Go. */

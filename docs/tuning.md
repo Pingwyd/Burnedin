@@ -136,6 +136,40 @@ File: `packages/sim/src/track.ts`.
 | `lapCount` | 2 | 1 to 5 | Laps before the race is Finished. Also `new Sim({ lapCount })` per race |
 | `maxProgressStep` | 3 m | 1 to 10 | Biggest forward move in one step that can still pass a Checkpoint or the line; bigger is a shortcut/teleport and passes nothing. Keep well above top speed x dt (about 0.4 m) |
 | `finishedDrag` | 4 m/s² | 1 to 10 | How fast a Finished Racer coasts to a stop |
+| `maxRacers` | 4 | 1 to 4 | Racers in a Circuit Race (player + 3 AI, decisions #28). A `Sim` refuses more Racers than the Track has start slots |
+| `startGrid` | 4 slots | see below | Default start slots (`back` m behind the line, `lateral` m left of the centreline, negative = right). Slot i is Racer i. A `TrackDef.startGrid` overrides it. Keep slot 0 at `{0, 0}` (the single-Racer start and the golden replay), rows at least 2 m apart, and `abs(lateral)` under halfWidth - 1.5 |
+
+### AI Racers (`packages/sim/src/ai/config.ts`)
+
+Skill presets, `AI_PRESETS`. One entry per skill, passed to `new Sim({ ai: ["easy", ...], seed })`; `AI_FIELD` is the roster order (Chuka easy, Zara medium, Amara tough).
+
+| Setting (per preset) | easy / medium / tough | Safe range | What it changes |
+| --- | --- | --- | --- |
+| `lookAheadBase`, `lookAheadPerSpeed` | 3, 4, 5 m / 0.3, 0.4, 0.45 s | 2 to 8 m / 0.2 to 0.8 | Distance to the steering target point: base + this x speed. Short = twitchy, long = cuts corners |
+| `caution` | 0.45 / 0.6 / 0.75 | 0.3 to 0.85 | Fraction of grip it plans to corner at. Keep under the Wobble threshold (0.85) so cornering alone never builds Wobble |
+| `reactionDelay` | 0.7 / 0.4 / 0.2 s | 0.1 to 1.2 | Seconds between noticing a Wobble and tapping Correct |
+| `wander`, `wanderInterval` | 1.4, 0.7, 0.2 m / 1.0, 1.2, 1.5 s | 0 to 2 m / 0.5 to 3 | Sideways weaving about the line (the AI's "noise"): largest offset and how often a new one is picked |
+| `boostEagerness` | 0.2 / 0.6 / 1 | 0 to 1 | How full the meter must be before it Boosts on a straight (1 = at `boostEagerMinMeter`, 0 = full meter) |
+| `speedFraction` | 0.62 / 0.8 / 1 | 0.5 to 1 | Share of top speed it aims for. Auto-Push alone levels off near 9.3 m/s on the default profile (85% of the 11 m/s cap), so fractions above about 0.85 change nothing without Boost. Never above 1 |
+
+Shared AI rules, `AI_RULES` (same file):
+
+| Setting | Default | Safe range | What it changes |
+| --- | --- | --- | --- |
+| `catchUpDistance` | 30 m | 10 to 100 | An AI Racer further ahead of the player than this eases off (decisions #31) |
+| `catchUpRamp` | 30 m | 5 to 100 | Metres past `catchUpDistance` over which the easing reaches full strength |
+| `catchUpMinSpeedFactor` | 0.88 | 0.7 to 1 | Speed-limit multiplier at full ease. Must stay at or under 1: an AI never speeds up to catch up |
+| `curvatureWindow` | 3 points | 2 to 6 | Smoothing of the track curvature the AI reads |
+| `speedSampleStep`, `speedHorizon` | 4 m, 60 m | 2 to 8, 30 to 100 | Spacing and reach of the look-ahead for corners and bumps |
+| `brakeDecel` | 0.8 m/s² | 0.4 to 1.5 | How hard the AI assumes it can slow by coasting; higher = brakes later |
+| `minCurvature` | 0.001 1/m | 0.0005 to 0.01 | Stops the corner-speed formula dividing by zero on straights |
+| `bumpSpeedFraction` | 0.6 | 0.3 to 1 | Share of top speed to cross a speed bump at (a bump cannot be steered around) |
+| `obstacleLookAhead`, `obstacleClearance`, `obstaclePassed` | 40 m, 0.9 m, 1 m | 20 to 60, 0.4 to 1.5, 0 to 3 | How early it dodges, the gap it leaves beyond Tyre and obstacle edges (covers the kid), and when a passed obstacle stops counting |
+| `wallMargin` | 0.6 m | 0.2 to 1.5 | How far inside the wall its line stays |
+| `lineRate`, `wanderRate` | 3, 1 m/s | 1 to 6, 0.3 to 3 | How fast the line moves sideways to dodge, and to wander |
+| `boostStraightLength`, `straightCurvature` | 40 m, 0.02 1/m | 20 to 80, 0.005 to 0.05 | It Boosts only if the next stretch bends less than this |
+| `boostWobbleStart`, `boostWobbleStop`, `boostEagerMinMeter`, `boostHoldMinMeter` | 0.1, 0.25, 0.4, 0.02 | 0 to 0.5 | Wobble limits for starting and holding a Boost; meter for an eager AI to start; meter below which it lets go |
+| `wobbleNotice` | 0.2 | 0.05 to 0.35 | Wobble level the AI reacts to |
 
 ## 5. Chase camera (live-tunable)
 
