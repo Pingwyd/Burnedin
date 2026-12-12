@@ -1,4 +1,5 @@
-import type { SimEvent, SimState, StatProfile } from "@burnedin/sim";
+import type { SimEvent, StatProfile } from "@burnedin/sim";
+import type { PlayerRacer } from "../race/playerRacer";
 import type { WebGLRenderer } from "three";
 import type { RaceRecord } from "../race/raceRecord";
 import type { FrameRateCap } from "../config/frameRate";
@@ -93,7 +94,7 @@ export class UI {
   }
 
   /** `count` is how many entries of `events` are fresh; the rest of the reused buffer is stale. */
-  update(state: SimState, profile: StatProfile, events: readonly SimEvent[], count: number, raceFinished: boolean, frameSeconds: number): void {
+  update(state: PlayerRacer, profile: StatProfile, events: readonly SimEvent[], count: number, raceFinished: boolean, frameSeconds: number): void {
     this.hud.update(state);
     this.raceHud.update(state);
     this.countdown.update(state.phase, state.countdownRemaining, events, count);

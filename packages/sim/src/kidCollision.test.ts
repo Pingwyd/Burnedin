@@ -3,7 +3,7 @@ import { createGreyboxTrack, mergeProfile, OBSTACLE_TEMPLATES, NEUTRAL_INPUT, Si
 
 const input = (over: Partial<SimInput> = {}): SimInput => ({ ...NEUTRAL_INPUT, autoPush: false, ...over });
 const kidLimit = (sim: Sim): number => sim.track.halfWidth - SIM_CONSTANTS.kidRadius;
-const kidLateral = (sim: Sim): number => queryTrack(sim.track, sim.state.kid.x, sim.state.kid.y).lateral;
+const kidLateral = (sim: Sim): number => queryTrack(sim.track, sim.player.kid.x, sim.player.kid.y).lateral;
 
 /** A Rolling Tyre on the centreline at arc `s`, `lateral` m left of it, heading along the track. */
 function onTrack(s: number, lateral: number, speed: number, withObstacles = false): Sim {
@@ -11,15 +11,15 @@ function onTrack(s: number, lateral: number, speed: number, withObstacles = fals
   if (!withObstacles) track.obstacles.length = 0;
   const sim = new Sim({ countdown: 0, track, profile: mergeProfile({}) });
   const at = sampleTrack(track, s);
-  const t = sim.state.tyre;
+  const t = sim.player.tyre;
   t.x = at.x + at.tangent.y * lateral;
   t.y = at.y - at.tangent.x * lateral;
   t.heading = Math.atan2(at.tangent.y, at.tangent.x);
   t.speed = speed;
-  sim.state.racer = "Rolling";
-  sim.state.trackIndex = Math.round(s);
-  sim.state.kid.x = t.x;
-  sim.state.kid.y = t.y;
+  sim.player.racer = "Rolling";
+  sim.player.trackIndex = Math.round(s);
+  sim.player.kid.x = t.x;
+  sim.player.kid.y = t.y;
   return sim;
 }
 
@@ -45,8 +45,8 @@ describe("kid collision", () => {
     const tyreLateral = limit - 0.1; // Tyre hugging the left wall (kid is on the left)
     const sim = onTrack(20, tyreLateral, 6);
     for (let n = 0; n < 60; n++) sim.step(input());
-    const k = sim.state.kid;
-    const t = sim.state.tyre;
+    const k = sim.player.kid;
+    const t = sim.player.tyre;
     const rel = { x: k.x - t.x, y: k.y - t.y };
     const fwd = { x: Math.cos(t.heading), y: Math.sin(t.heading) };
     const along = rel.x * fwd.x + rel.y * fwd.y;
@@ -54,12 +54,12 @@ describe("kid collision", () => {
     expect(along).toBeLessThan(-SIM_CONSTANTS.kidBack);
     expect(Math.abs(side)).toBeLessThan(SIM_CONSTANTS.kidSide / 2);
     // Move the Tyre to mid-road: the kid returns to the side spot.
-    const at = sampleTrack(sim.track, sim.state.progress.s);
+    const at = sampleTrack(sim.track, sim.player.progress.s);
     t.x = at.x;
     t.y = at.y;
     t.heading = Math.atan2(at.tangent.y, at.tangent.x);
     for (let n = 0; n < 90; n++) sim.step(input());
-    const rel2 = { x: sim.state.kid.x - t.x, y: sim.state.kid.y - t.y };
+    const rel2 = { x: sim.player.kid.x - t.x, y: sim.player.kid.y - t.y };
     const f2 = { x: Math.cos(t.heading), y: Math.sin(t.heading) };
     expect(rel2.x * f2.y - rel2.y * f2.x).toBeGreaterThan(SIM_CONSTANTS.kidSide * 0.8);
   });
@@ -73,37 +73,37 @@ describe("kid collision", () => {
     const q = queryTrack(sim.track, stone.a.x, stone.a.y);
     const at = sampleTrack(sim.track, q.s - 8);
     const lateral = q.lateral - SIM_CONSTANTS.kidSide;
-    const t = sim.state.tyre;
+    const t = sim.player.tyre;
     t.x = at.x + at.tangent.y * lateral;
     t.y = at.y - at.tangent.x * lateral;
     t.heading = Math.atan2(at.tangent.y, at.tangent.x);
     t.speed = 7;
-    sim.state.racer = "Rolling";
-    sim.state.trackIndex = Math.round(q.s - 8);
-    sim.state.kid.x = t.x;
-    sim.state.kid.y = t.y;
+    sim.player.racer = "Rolling";
+    sim.player.trackIndex = Math.round(q.s - 8);
+    sim.player.kid.x = t.x;
+    sim.player.kid.y = t.y;
     for (let n = 0; n < 240; n++) {
       sim.step(input({ autoPush: true }));
       for (const o of sim.track.obstacles) {
         if (!o.solid) continue;
-        const dx = sim.state.kid.x - o.a.x;
-        const dy = sim.state.kid.y - o.a.y;
-        expect(Math.hypot(dx, dy), `step ${n} ${sim.state.racer} ${sim.state.kidScraping}`).toBeGreaterThanOrEqual(o.radius + SIM_CONSTANTS.kidRadius - 1e-6);
+        const dx = sim.player.kid.x - o.a.x;
+        const dy = sim.player.kid.y - o.a.y;
+        expect(Math.hypot(dx, dy), `step ${n} ${sim.player.racer} ${sim.player.kidScraping}`).toBeGreaterThanOrEqual(o.radius + SIM_CONSTANTS.kidRadius - 1e-6);
       }
     }
   });
 
   it("does not collide with potholes or bumps (stepped over)", () => {
     const sim = onTrack(20, 0, 0);
-    const spot = { x: sim.state.kid.x, y: sim.state.kid.y };
+    const spot = { x: sim.player.kid.x, y: sim.player.kid.y };
     sim.track.obstacles.push({ kind: "pothole", a: spot, b: spot, ...OBSTACLE_TEMPLATES.pothole });
     sim.track.obstacles.push({ kind: "bump", a: spot, b: spot, ...OBSTACLE_TEMPLATES.bump });
-    sim.state.obstacleStatus.push(0, 0);
+    sim.player.obstacleStatus.push(0, 0);
     const before = { ...spot };
     const events: SimEvent[] = [];
     for (let n = 0; n < 5; n++) {
-      sim.state.kid.x = before.x;
-      sim.state.kid.y = before.y;
+      sim.player.kid.x = before.x;
+      sim.player.kid.y = before.y;
       sim.step(input());
       events.push(...sim.drainEvents());
     }
@@ -114,28 +114,28 @@ describe("kid collision", () => {
     // Tyre mid-road but the kid dragged to the wall: put the kid outside the limit.
     const sim = onTrack(20, 0, 8);
     const events: SimEvent[] = [];
-    const k = sim.state.kid;
+    const k = sim.player.kid;
     const speeds: number[] = [];
     for (let n = 0; n < 30; n++) {
       // Hold the kid against the left wall each step (as if the Tyre was hugging it).
-      const at = sampleTrack(sim.track, sim.state.progress.s);
+      const at = sampleTrack(sim.track, sim.player.progress.s);
       k.x = at.x + at.tangent.y * (sim.track.halfWidth + 4);
       k.y = at.y - at.tangent.x * (sim.track.halfWidth + 4);
       sim.step(input({ autoPush: true }));
       events.push(...sim.drainEvents());
-      speeds.push(sim.state.tyre.speed);
+      speeds.push(sim.player.tyre.speed);
     }
     expect(Math.abs(kidLateral(sim))).toBeLessThanOrEqual(kidLimit(sim) + 1e-6);
     expect(events.filter((e) => e.type === "kidScrape").length).toBeGreaterThanOrEqual(1);
     expect(events.some((e) => e.type === "collision" || e.type === "lostTyre")).toBe(false);
-    expect(sim.state.racer).toBe("Rolling");
-    expect(sim.state.tyre.wobble).toBe(0);
-    expect(sim.state.stats.collisions).toBe(0);
+    expect(sim.player.racer).toBe("Rolling");
+    expect(sim.player.tyre.wobble).toBe(0);
+    expect(sim.player.stats.collisions).toBe(0);
     // Drag works: compare with the same run with no scraping.
     const free = onTrack(20, 0, 8);
     for (let n = 0; n < 30; n++) free.step(input({ autoPush: true }));
-    expect(sim.state.tyre.speed).toBeLessThan(free.state.tyre.speed);
-    expect(sim.state.tyre.speed).toBeGreaterThan(free.state.tyre.speed * 0.5);
+    expect(sim.player.tyre.speed).toBeLessThan(free.player.tyre.speed);
+    expect(sim.player.tyre.speed).toBeGreaterThan(free.player.tyre.speed * 0.5);
     expect(SIM_RULES).toBeDefined();
   });
 
@@ -143,9 +143,9 @@ describe("kid collision", () => {
     const sim = onTrack(20, 0, 8);
     const events: SimEvent[] = [];
     for (let n = 0; n < 30; n++) {
-      const at = sampleTrack(sim.track, sim.state.progress.s);
-      sim.state.kid.x = at.x + at.tangent.y * (sim.track.halfWidth + 4);
-      sim.state.kid.y = at.y - at.tangent.x * (sim.track.halfWidth + 4);
+      const at = sampleTrack(sim.track, sim.player.progress.s);
+      sim.player.kid.x = at.x + at.tangent.y * (sim.track.halfWidth + 4);
+      sim.player.kid.y = at.y - at.tangent.x * (sim.track.halfWidth + 4);
       sim.step(input());
       events.push(...sim.drainEvents());
     }
@@ -154,12 +154,12 @@ describe("kid collision", () => {
 
   it("keeps the kid inside the walls in Lost Tyre and Recovering too", () => {
     const sim = onTrack(20, 3.5, 12);
-    sim.state.tyre.wobble = 1;
+    sim.player.tyre.wobble = 1;
     const sawStates = new Set<string>();
     for (let n = 0; n < 60 * 8; n++) {
       sim.step(input({ steer: 1 }));
-      sawStates.add(sim.state.racer);
-      expect(Math.abs(kidLateral(sim)), `step ${n} ${sim.state.racer}`).toBeLessThanOrEqual(kidLimit(sim) + 1e-6);
+      sawStates.add(sim.player.racer);
+      expect(Math.abs(kidLateral(sim)), `step ${n} ${sim.player.racer}`).toBeLessThanOrEqual(kidLimit(sim) + 1e-6);
     }
     expect(sawStates.has("LostTyre")).toBe(true);
   });
@@ -176,12 +176,12 @@ describe("kid collision", () => {
 
 describe("kid keeps up at speed", () => {
   const target = Math.hypot(SIM_CONSTANTS.kidBack, SIM_CONSTANTS.kidSide);
-  const gap = (sim: Sim): number => Math.hypot(sim.state.kid.x - sim.state.tyre.x, sim.state.kid.y - sim.state.tyre.y);
+  const gap = (sim: Sim): number => Math.hypot(sim.player.kid.x - sim.player.tyre.x, sim.player.kid.y - sim.player.tyre.y);
 
   it("stays within the tolerance of its spot at top speed", () => {
     const sim = onTrack(20, 0, 9);
     for (let n = 0; n < 40; n++) {
-      sim.state.tyre.speed = 9;
+      sim.player.tyre.speed = 9;
       sim.step(input());
     }
     expect(Math.abs(gap(sim) - target)).toBeLessThanOrEqual(SIM_RULES.kidFollowTolerance);
@@ -190,7 +190,7 @@ describe("kid keeps up at speed", () => {
   it("stays within the tolerance of its spot in Boost", () => {
     const sim = onTrack(20, 0, 12);
     for (let n = 0; n < 40; n++) {
-      sim.state.tyre.speed = 12;
+      sim.player.tyre.speed = 12;
       sim.step(input());
     }
     expect(Math.abs(gap(sim) - target)).toBeLessThanOrEqual(SIM_RULES.kidFollowTolerance);

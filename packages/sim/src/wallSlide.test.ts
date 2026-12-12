@@ -10,12 +10,12 @@ function atLeftWall(angle: number, speed: number): Sim {
   const sim = new Sim({ countdown: 0, track, profile: mergeProfile({}) });
   const at = sampleTrack(track, 20);
   const limit = track.halfWidth - SIM_CONSTANTS.tyreRadius;
-  const t = sim.state.tyre;
+  const t = sim.player.tyre;
   t.x = at.x + at.tangent.y * (limit - 0.05);
   t.y = at.y - at.tangent.x * (limit - 0.05);
   t.heading = Math.atan2(at.tangent.y, at.tangent.x) - angle;
   t.speed = speed;
-  sim.state.racer = "Rolling";
+  sim.player.racer = "Rolling";
   return sim;
 }
 
@@ -28,11 +28,11 @@ describe("wall slide", () => {
     let steps = 0;
     let sliding = 0;
     for (let n = 0; n < 60; n++) {
-      const before = sim.state.tyre.heading;
+      const before = sim.player.tyre.heading;
       sim.step(input());
-      if (sim.state.wallSliding) {
+      if (sim.player.wallSliding) {
         sliding++;
-        expect(Math.abs(wrapAngle(sim.state.tyre.heading - before)), `step ${n}`).toBeLessThanOrEqual(maxTurn + slack);
+        expect(Math.abs(wrapAngle(sim.player.tyre.heading - before)), `step ${n}`).toBeLessThanOrEqual(maxTurn + slack);
       }
       steps++;
     }
@@ -44,39 +44,39 @@ describe("wall slide", () => {
   it("ends up travelling along the wall", () => {
     const sim = atLeftWall(0.6, 9);
     for (let n = 0; n < 120; n++) sim.step(input());
-    const q = queryTrack(sim.track, sim.state.tyre.x, sim.state.tyre.y);
-    const diff = wrapAngle(sim.state.tyre.heading - Math.atan2(q.tangent.y, q.tangent.x));
+    const q = queryTrack(sim.track, sim.player.tyre.x, sim.player.tyre.y);
+    const diff = wrapAngle(sim.player.tyre.heading - Math.atan2(q.tangent.y, q.tangent.x));
     expect(Math.abs(diff)).toBeLessThan(0.15);
-    expect(sim.state.tyre.speed).toBeGreaterThan(1);
+    expect(sim.player.tyre.speed).toBeGreaterThan(1);
   });
 
   it("still costs speed, and the hit penalty is paid once per contact, not every step", () => {
     const sim = atLeftWall(0.6, 9);
     sim.step(input());
-    expect(sim.state.tyre.speed).toBeLessThan(9 * (1 - SIM_RULES.wallScrub) + 1e-9);
-    const collisions = sim.state.stats.collisions;
+    expect(sim.player.tyre.speed).toBeLessThan(9 * (1 - SIM_RULES.wallScrub) + 1e-9);
+    const collisions = sim.player.stats.collisions;
     for (let n = 0; n < 30; n++) sim.step(input());
-    expect(sim.state.stats.collisions).toBe(collisions);
+    expect(sim.player.stats.collisions).toBe(collisions);
   });
 
   it("never tunnels through the wall and does not stick to it", () => {
     for (const angle of [0.1, 0.6, 1.2, 1.5]) {
       const sim = atLeftWall(angle, 9);
-      const start = sim.state.progress.s;
+      const start = sim.player.progress.s;
       for (let n = 0; n < 180; n++) {
         sim.step(input({ autoPush: true }));
-        expect(Math.abs(sim.state.progress.lateral), `angle ${angle}`).toBeLessThanOrEqual(sim.track.halfWidth);
+        expect(Math.abs(sim.player.progress.lateral), `angle ${angle}`).toBeLessThanOrEqual(sim.track.halfWidth);
       }
-      expect(sim.state.progress.s, `angle ${angle}`).toBeGreaterThan(start + 5);
+      expect(sim.player.progress.s, `angle ${angle}`).toBeGreaterThan(start + 5);
     }
   });
 
   it("clears the sliding flag once the Tyre leaves the wall", () => {
     const sim = atLeftWall(0.3, 9);
     for (let n = 0; n < 2; n++) sim.step(input());
-    expect(sim.state.wallSliding).toBe(true);
+    expect(sim.player.wallSliding).toBe(true);
     for (let n = 0; n < 60; n++) sim.step(input({ steer: 1 }));
     // Steering away from the wall (right) ends the contact.
-    expect(sim.state.wallSliding).toBe(false);
+    expect(sim.player.wallSliding).toBe(false);
   });
 });

@@ -75,13 +75,8 @@ export interface RaceState {
   finishTime: number | null;
 }
 
-export interface SimState {
-  tick: number;
-  /** Race-wide phase. In Countdown nothing moves and `time` stays 0. */
-  phase: RacePhase;
-  /** Seconds until Go; 0 once Racing. Draw "3, 2, 1" from `ceil` of this. */
-  countdownRemaining: number;
-  time: number;
+/** Everything one Racer owns. Race-wide fields (tick, time, phase) live on `SimState`. */
+export interface RacerSim {
   racer: RacerState;
   /** Seconds in the current racer state. */
   stateTime: number;
@@ -121,7 +116,19 @@ export interface SimState {
   race: RaceState;
 }
 
-export type SimEvent =
+/** The whole run: race-wide fields plus one `RacerSim` per Racer (index 0 is the player). */
+export interface SimState {
+  tick: number;
+  /** Race-wide phase. In Countdown nothing moves and `time` stays 0. */
+  phase: RacePhase;
+  /** Seconds until Go; 0 once Racing. Draw "3, 2, 1" from `ceil` of this. */
+  countdownRemaining: number;
+  time: number;
+  racers: RacerSim[];
+}
+
+/** Events about one Racer; `SimEvent` adds the Racer's index. */
+export type RacerEventBody =
   | { type: "stateChange"; from: RacerState; to: RacerState }
   | { type: "push"; quality: number; auto: boolean }
   | { type: "correct"; effective: boolean }
@@ -133,12 +140,18 @@ export type SimEvent =
   | { type: "recovered" }
   /** The kid starts scraping a wall or a stone: a small continuous drag, no hit. */
   | { type: "kidScrape"; source: "wall" | "stone" }
-  /** Countdown shows a new whole number (3, 2, 1). */
-  | { type: "countdownTick"; count: number }
-  /** Go: the race has started and the timers run from here. */
-  | { type: "raceStarted" }
   | { type: "checkpointPassed"; index: number; lap: number }
   /** The Racer crossed a later Checkpoint (or the line) forwards while `index` was still owed. Once per crossing. */
   | { type: "checkpointMissed"; index: number; lap: number }
   | { type: "lapCompleted"; lap: number; lapTime: number }
   | { type: "raceFinished"; time: number };
+
+/** Events for the whole race, not one Racer. */
+export type RaceEvent =
+  /** Countdown shows a new whole number (3, 2, 1). */
+  | { type: "countdownTick"; count: number }
+  /** Go: the race has started and the timers run from here. */
+  | { type: "raceStarted" };
+
+/** Every event; Racer events carry the index of their Racer (0 = the player). */
+export type SimEvent = (RacerEventBody & { racer: number }) | RaceEvent;

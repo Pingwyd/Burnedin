@@ -1,6 +1,6 @@
 import { SIM_CONSTANTS, SIM_RULES } from "./config";
 import { clamp, TAU } from "./math";
-import type { SimContext } from "./context";
+import { emit, type RacerContext } from "./context";
 
 const { dt, maxTilt } = SIM_CONSTANTS;
 const R = SIM_RULES;
@@ -10,7 +10,7 @@ const R = SIM_RULES;
  * self-excite while in Wobble, and the player's correction taps. Updates the
  * visual tilt and returns the sideways heading drift (rad/s) it causes.
  */
-export function updateWobble(ctx: SimContext, correctPressed: boolean): number {
+export function updateWobble(ctx: RacerContext, correctPressed: boolean): number {
   const { state: s, profile: p } = ctx;
   const t = s.tyre;
 
@@ -25,7 +25,7 @@ export function updateWobble(ctx: SimContext, correctPressed: boolean): number {
     const effective = t.wobble > R.effectiveCorrectionMin;
     t.wobble -= p.correctStrength * (R.correctionBase + p.stability);
     s.correctCooldown = p.correctCooldown;
-    ctx.events.push({ type: "correct", effective });
+    emit(ctx, { type: "correct", effective });
   }
   t.wobble = clamp(t.wobble, 0, 1);
   t.wobblePhase = (t.wobblePhase + (R.wobblePhaseBaseRate + R.wobblePhaseRatePerWobble * t.wobble) * dt) % TAU;

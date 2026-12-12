@@ -1,4 +1,4 @@
-import type { SimState } from "@burnedin/sim";
+import type { PlayerRacer } from "../race/playerRacer";
 import { RACE_TEXT } from "../config/race";
 import { currentLap, formatTime, lapClock, type RaceRecord } from "../race/raceRecord";
 import { el } from "./dom";
@@ -20,7 +20,7 @@ export class RaceHud {
     this.root.append(this.lap, this.clock, this.best);
   }
 
-  update(state: SimState): void {
+  update(state: PlayerRacer): void {
     const lap = RACE_TEXT.lap(currentLap(state, this.lapCount), this.lapCount);
     if (lap !== this.lastLap) this.lap.textContent = this.lastLap = lap;
     const { finishTime } = state.race;

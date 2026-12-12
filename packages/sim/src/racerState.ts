@@ -1,18 +1,18 @@
 import { gainMeter, stopBoost } from "./boostMeter";
-import type { SimContext } from "./context";
+import { emit, type RacerContext } from "./context";
 import type { RacerState } from "./types";
 
 /** Switch Racer state (with its event) and restart the state timer. No-op if unchanged. */
-export function setRacer(ctx: SimContext, to: RacerState): void {
+export function setRacer(ctx: RacerContext, to: RacerState): void {
   const s = ctx.state;
   if (s.racer === to) return;
-  ctx.events.push({ type: "stateChange", from: s.racer, to });
+  emit(ctx, { type: "stateChange", from: s.racer, to });
   s.racer = to;
   s.stateTime = 0;
 }
 
 /** Entry rule for Lost Tyre: the Tyre falls, the kid keeps its momentum. */
-export function loseTyre(ctx: SimContext): void {
+export function loseTyre(ctx: RacerContext): void {
   const s = ctx.state;
   stopBoost(ctx);
   s.stats.lostTyres++;
@@ -22,12 +22,12 @@ export function loseTyre(ctx: SimContext): void {
   s.pendingSpeed = 0;
   s.grabbed = false;
   s.cornerDirty = true;
-  ctx.events.push({ type: "lostTyre" });
+  emit(ctx, { type: "lostTyre" });
   setRacer(ctx, "LostTyre");
 }
 
 /** After an attached step: Rolling / Wobble / Boost / Collision transitions, and Lost Tyre at full Wobble. */
-export function transitionAttached(ctx: SimContext): void {
+export function transitionAttached(ctx: RacerContext): void {
   const { state: s, profile: p } = ctx;
   const w = s.tyre.wobble;
   if (s.racer === "LostTyre") return; // set by a major collision this tick

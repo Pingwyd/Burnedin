@@ -22,17 +22,17 @@ describe("countdown", () => {
     expect(RACE_RULES.countdownSeconds).toBe(3);
     expect(sim.state.phase).toBe("Countdown");
     expect(sim.state.countdownRemaining).toBeCloseTo(RACE_RULES.countdownSeconds, 6);
-    expect(sim.state.racer).toBe("Ready");
+    expect(sim.player.racer).toBe("Ready");
   });
 
   it("holds every Racer still and ignores input until Go", () => {
     const sim = make();
-    const before = JSON.stringify({ tyre: sim.state.tyre, kid: sim.state.kid, meter: sim.state.boostMeter });
+    const before = JSON.stringify({ tyre: sim.player.tyre, kid: sim.player.kid, meter: sim.player.boostMeter });
     run(sim, GO_STEPS - 1, hold());
     expect(sim.state.phase).toBe("Countdown");
-    expect(sim.state.racer).toBe("Ready");
-    expect(JSON.stringify({ tyre: sim.state.tyre, kid: sim.state.kid, meter: sim.state.boostMeter })).toBe(before);
-    expect(sim.state.stats.pushes).toBe(0);
+    expect(sim.player.racer).toBe("Ready");
+    expect(JSON.stringify({ tyre: sim.player.tyre, kid: sim.player.kid, meter: sim.player.boostMeter })).toBe(before);
+    expect(sim.player.stats.pushes).toBe(0);
     expect(sim.state.time).toBe(0);
   });
 
@@ -47,12 +47,12 @@ describe("countdown", () => {
     expect(events.filter((e) => e.type === "raceStarted")).toHaveLength(1);
     expect(sim.state.phase).toBe("Racing");
     expect(sim.state.countdownRemaining).toBe(0);
-    expect(sim.state.racer).toBe("Rolling");
+    expect(sim.player.racer).toBe("Rolling");
     expect(sim.state.time).toBe(0);
-    expect(sim.state.race.lapStartTime).toBe(0);
+    expect(sim.player.race.lapStartTime).toBe(0);
     run(sim, 60, NEUTRAL_INPUT);
     expect(sim.state.time).toBeCloseTo(1, 6);
-    expect(sim.state.tyre.speed).toBeGreaterThan(0);
+    expect(sim.player.tyre.speed).toBeGreaterThan(0);
   });
 
   it("every Racer starts from the same baseline whatever was held during the countdown", () => {
@@ -61,13 +61,13 @@ describe("countdown", () => {
     run(a, GO_STEPS, hold());
     run(b, GO_STEPS, NEUTRAL_INPUT);
     // The held flags record the last input only; everything the rules use must match.
-    expect(JSON.stringify({ ...a.state, prevPushHeld: 0 })).toBe(JSON.stringify({ ...b.state, prevPushHeld: 0 }));
+    expect(JSON.stringify({ ...a.player, prevPushHeld: 0 })).toBe(JSON.stringify({ ...b.player, prevPushHeld: 0 }));
   });
 
   it("a Push held through the countdown is not a press at Go", () => {
     const sim = make();
     run(sim, GO_STEPS + 5, { ...NEUTRAL_INPUT, autoPush: false, push: true });
-    expect(sim.state.stats.pushes).toBe(0);
+    expect(sim.player.stats.pushes).toBe(0);
   });
 
   it("reset re-runs the countdown", () => {
@@ -85,7 +85,7 @@ describe("countdown", () => {
     expect(sim.state.phase).toBe("Racing");
     const events = run(sim, 1, NEUTRAL_INPUT);
     expect(events.map((e) => e.type)).toContain("raceStarted");
-    expect(sim.state.racer).toBe("Rolling");
+    expect(sim.player.racer).toBe("Rolling");
   });
 
   it("is deterministic", () => {

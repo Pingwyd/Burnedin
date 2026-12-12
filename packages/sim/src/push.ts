@@ -1,5 +1,5 @@
 import { SIM_CONSTANTS, SIM_RULES } from "./config";
-import type { SimContext } from "./context";
+import { emit, type RacerContext } from "./context";
 import type { SimInput } from "./types";
 
 const { dt } = SIM_CONSTANTS;
@@ -22,17 +22,17 @@ export function pushQuality(sinceLast: number, interval: number): number {
 }
 
 /** Queue speed from a Push and reset the Push timer. */
-function applyPush(ctx: SimContext, quality: number, auto: boolean, cap: number): void {
+function applyPush(ctx: RacerContext, quality: number, auto: boolean, cap: number): void {
   const { state: s, profile: p } = ctx;
   const room = Math.max(0, 1 - s.tyre.speed / cap);
   s.pendingSpeed += p.pushStrength * quality * room;
   s.pushTimer = 0;
   s.stats.pushes++;
-  ctx.events.push({ type: "push", quality, auto });
+  emit(ctx, { type: "push", quality, auto });
 }
 
 /** Manual Push on a new press with timing quality, or auto-Push at the interval. Not during Collision. */
-export function updatePush(ctx: SimContext, input: SimInput, pushPressed: boolean, cap: number): void {
+export function updatePush(ctx: RacerContext, input: SimInput, pushPressed: boolean, cap: number): void {
   const { state: s, profile: p } = ctx;
   s.pushTimer += dt;
   if (s.racer === "Collision") return;
@@ -44,7 +44,7 @@ export function updatePush(ctx: SimContext, input: SimInput, pushPressed: boolea
 }
 
 /** Turn queued Push speed into real speed, add Boost acceleration, apply drag and the cap. */
-export function updateSpeed(ctx: SimContext, cap: number): void {
+export function updateSpeed(ctx: RacerContext, cap: number): void {
   const { state: s, profile: p } = ctx;
   const t = s.tyre;
   const gain = Math.min(s.pendingSpeed, p.acceleration * dt);

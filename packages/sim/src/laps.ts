@@ -1,7 +1,7 @@
 import { RACE_RULES } from "./config";
 import { stopBoost } from "./boostMeter";
 import { setRacer } from "./racerState";
-import type { SimContext } from "./context";
+import { emit, type RacerContext } from "./context";
 
 /** Signed difference a - b on a loop of `length`, in [-length/2, length/2). */
 function wrapDelta(d: number, length: number): number {
@@ -16,13 +16,13 @@ function crossedForward(from: number, ds: number, gate: number, length: number):
 }
 
 /** Arc length of the gate after `index` Checkpoints have been passed (the line is gate `count`). */
-function gateArc(ctx: SimContext, index: number): number {
+function gateArc(ctx: RacerContext, index: number): number {
   const { checkpoints, startArc } = ctx.track;
   return index < checkpoints.length ? checkpoints[index]! : startArc;
 }
 
 /** Distance (m) along the Lap, from the start line, of gate `index`. */
-function gateLapDistance(ctx: SimContext, index: number): number {
+function gateLapDistance(ctx: RacerContext, index: number): number {
   const { track } = ctx;
   if (index >= track.checkpoints.length) return track.length;
   return (((track.checkpoints[index]! - track.startArc) % track.length) + track.length) % track.length;
@@ -34,7 +34,7 @@ function gateLapDistance(ctx: SimContext, index: number): number {
  * `lapCount` Laps, and update the validated race progress. Does nothing on a
  * Track without Checkpoints.
  */
-export function updateLaps(ctx: SimContext): void {
+export function updateLaps(ctx: RacerContext): void {
   const { state: s, track } = ctx;
   const r = s.race;
   if (track.checkpoints.length === 0 || s.racer === "Finished") return;
@@ -55,7 +55,7 @@ export function updateLaps(ctx: SimContext): void {
  * `checkpointMissed` with the owed index. Gates already passed this Lap, and the
  * line while nothing is owed (next is Checkpoint 0), are plain re-crossings.
  */
-function reportMissed(ctx: SimContext, ds: number): void {
+function reportMissed(ctx: RacerContext, ds: number): void {
   const { state: s, track } = ctx;
   const r = s.race;
   const gates = track.checkpoints.length;
@@ -64,32 +64,32 @@ function reportMissed(ctx: SimContext, ds: number): void {
   for (let g = first; g <= gates; g++) {
     if (g === gates && r.nextCheckpoint === 0) continue;
     if (crossedForward(r.lastArc, ds, gateArc(ctx, g), track.length)) {
-      ctx.events.push({ type: "checkpointMissed", index: r.nextCheckpoint, lap: r.lap });
+      emit(ctx, { type: "checkpointMissed", index: r.nextCheckpoint, lap: r.lap });
       return;
     }
   }
 }
 
-function passGate(ctx: SimContext): void {
+function passGate(ctx: RacerContext): void {
   const { state: s, track } = ctx;
   const r = s.race;
   if (r.nextCheckpoint < track.checkpoints.length) {
-    ctx.events.push({ type: "checkpointPassed", index: r.nextCheckpoint, lap: r.lap });
+    emit(ctx, { type: "checkpointPassed", index: r.nextCheckpoint, lap: r.lap });
     r.nextCheckpoint++;
     return;
   }
   r.lap++;
   r.nextCheckpoint = 0;
-  ctx.events.push({ type: "lapCompleted", lap: r.lap, lapTime: s.time - r.lapStartTime });
-  r.lapStartTime = s.time;
+  emit(ctx, { type: "lapCompleted", lap: r.lap, lapTime: ctx.clock.time - r.lapStartTime });
+  r.lapStartTime = ctx.clock.time;
   if (r.lap >= ctx.lapCount) finishRace(ctx);
 }
 
-function finishRace(ctx: SimContext): void {
+function finishRace(ctx: RacerContext): void {
   const { state: s } = ctx;
-  s.race.finishTime = s.time;
+  s.race.finishTime = ctx.clock.time;
   s.race.progress = ctx.lapCount;
-  ctx.events.push({ type: "raceFinished", time: s.time });
+  emit(ctx, { type: "raceFinished", time: ctx.clock.time });
   stopBoost(ctx);
   s.tyre.wobble = 0;
   s.tyre.tilt = 0;
@@ -103,7 +103,7 @@ function finishRace(ctx: SimContext): void {
  * gate passed and capped at the next one, so a shortcut that skips a Checkpoint
  * gains nothing until that Checkpoint is passed.
  */
-function raceProgress(ctx: SimContext): number {
+function raceProgress(ctx: RacerContext): number {
   const { state: s, track } = ctx;
   const r = s.race;
   const base = r.nextCheckpoint === 0 ? 0 : gateLapDistance(ctx, r.nextCheckpoint - 1);
@@ -111,5 +111,5 @@ function raceProgress(ctx: SimContext): number {
   const baseArc = track.startArc + base;
   const offset = wrapDelta(s.progress.s - baseArc, track.length);
   const lapDistance = base + Math.min(offset, cap - base);
-  return Math.max(0, r.lap + lapDistance / track.length);
+  return r.lap + lapDistance / track.length;
 }

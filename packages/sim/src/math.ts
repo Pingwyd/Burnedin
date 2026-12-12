@@ -47,3 +47,36 @@ export function closestOnSegment(px: number, py: number, ax: number, ay: number,
   const y = ay + dy * t;
   return { x, y, dist: Math.hypot(px - x, py - y), t };
 }
+
+/** Seeded random numbers (mulberry32): the same seed gives the same sequence everywhere. */
+export interface Rng {
+  state: number;
+}
+
+const UINT32 = 0x100000000;
+const MULBERRY_STEP = 0x6d2b79f5;
+/** Odd multiplier that spreads a stream index across the 32-bit seed space. */
+const STREAM_SPREAD = 0x9e3779b1;
+
+export function createRng(seed: number): Rng {
+  return { state: seed >>> 0 };
+}
+
+/** Next number in [0, 1). */
+export function nextRandom(rng: Rng): number {
+  rng.state = (rng.state + MULBERRY_STEP) >>> 0;
+  let t = rng.state;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / UINT32;
+}
+
+/** Next number in [-1, 1). */
+export function nextSigned(rng: Rng): number {
+  return nextRandom(rng) * 2 - 1;
+}
+
+/** A seed for stream `index` (e.g. one Racer) derived from a base seed, so streams differ but stay reproducible. */
+export function deriveSeed(seed: number, index: number): number {
+  return (seed + Math.imul(index + 1, STREAM_SPREAD)) >>> 0;
+}

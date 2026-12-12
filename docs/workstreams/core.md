@@ -1,16 +1,18 @@
 # Core lane handoff
 
-Last updated after the kid follow fix, `checkpointMissed` and the 3-2-1 countdown. Read `CLAUDE.md`, `docs/decisions.md` and `docs/tuning.md` first.
+Last updated after multi-Racer sim + AI Racers (4 Racers: player + 3 AI). Read `CLAUDE.md`, `docs/decisions.md` and `docs/tuning.md` first.
 
 ## Current state
-Playable greybox: one Racer (kid beside a separate upright Tyre, joined by a Stick) on a closed test loop with potholes, stones and speed bumps. Racer states: Ready, Rolling, Wobble, Boost, Collision, Lost Tyre, Recovering, Finished (after the last Lap). Camera 3/4 vs Chase and Push auto vs manual are in-game toggles. Dev tuning panel (key T). `pnpm lint`, `typecheck`, `test` pass; 80 sim tests (incl. the golden replay).
+The sim runs 1 to 4 Racers (index 0 = the player; `new Sim({ profiles, ai, seed })`), AI controller with easy/medium/tough presets, start grid, ranking. The web app still creates one Racer and draws only the player. Greybox: one Racer (kid beside a separate upright Tyre, joined by a Stick) on a closed test loop with potholes, stones and speed bumps. Racer states: Ready, Rolling, Wobble, Boost, Collision, Lost Tyre, Recovering, Finished (after the last Lap). Camera 3/4 vs Chase and Push auto vs manual are in-game toggles. Dev tuning panel (key T). `pnpm lint`, `typecheck`, `test` pass; 113 sim tests (incl. the golden replay, multi-Racer and AI tests).
 
 ## Module map
 `packages/sim/src` (pure, no DOM/Phaser; ESLint and `scripts/check-sim-purity.mjs` enforce it):
 - `config.ts`: `StatProfile` (per-Racer tunables) + `DEFAULT_PROFILE` + `TUNABLES` slider metadata; `SIM_RULES` (world rules); `SIM_CONSTANTS`; `OBSTACLE_TEMPLATES`; `TRACK_RULES` (track build and search numbers).
-- `types.ts`: `SimInput`, `SimState`, `RacerState`, `SimEvent`.
-- `sim.ts`: the `Sim` class only: step order, time accumulator, event queue, reset, `prev` pose for interpolation. `profile` and `state` are accessors onto the shared context.
-- `context.ts`: `SimContext` (track, profile, state, events), the one argument every rule function takes.
+- `types.ts`: `SimInput`, `SimState` (race-wide: tick, time, phase, countdownRemaining, `racers`), `RacerSim` (everything one Racer owns), `RacerState`, `SimEvent` (Racer events carry `racer: number`; `countdownTick` and `raceStarted` do not).
+- `sim.ts`: the `Sim` class only: step order, time accumulator, one shared event queue, reset, `prevPoses` for interpolation, AI wiring (`ai` option, `seed`), `order()` / `positions()`. `player` (= `state.racers[0]`), `profile` (Racer 0's), `prev` (Racer 0's pose) are accessors; `profileOf(i)`.
+- `context.ts`: `RacerContext` (track, lapCount, index, that Racer's profile and `RacerSim`, `clock` = the race-wide state, shared events) is the one argument every rule function takes; `emit(ctx, event)` stamps the Racer index. A rule module never sees another Racer.
+- `ranking.ts`: `rankRacers`: Finished first by finish time, then by `race.progress`, ties to the lower index. No allocation.
+- `ai/`: `config.ts` (`AI_PRESETS`, `AI_RULES`, `AI_FIELD`), `trackInfo.ts` (curvature table and obstacle table, cached per Track), `controller.ts` (`aiDecide(view, aiState, out)`, `createAiState`, `catchUpFactor`). Pure, deterministic; only randomness is `Rng` from `math.ts`.
 - Rule modules, plain functions over `SimContext`:
   - `racerState.ts`: `setRacer`, `loseTyre` (entry rule), `transitionAttached` (Rolling / Wobble / Boost / Collision transitions).
   - `steering.ts`: steer slew, turn rate and stress, `moveTyre`.
@@ -25,10 +27,11 @@ Playable greybox: one Racer (kid beside a separate upright Tyre, joined by a Sti
   - Race start lives in `sim.ts` (`stepCountdown`, `startRace`): see Gotchas.
   - `finish.ts`: Finished: the Tyre coasts to a stop on the road, input ignored.
 - `track.ts`: loop built from a Catmull-Rom spline, `queryTrack` (windowed nearest centreline), the greybox track data.
-- `math.ts`: vector/angle/easing helpers.
+- `math.ts`: vector/angle/easing helpers, seeded `Rng` (`createRng`, `nextRandom`, `nextSigned`, `deriveSeed`).
+- `multiRacer.test.ts` (grid, independence, ranking, determinism with 4 Racers), `ai/ai.test.ts` (presets finish clean, tough beats easy, catch-up, controller behaviours).
 - `wallSlide.test.ts`, `laps.test.ts`, `events.test.ts`, `kidCollision.test.ts`: wall slide, Laps/Checkpoints, `drainEventsInto`.
 - `sim.test.ts`: steering, Push, Boost meter, state transitions, determinism, wall-hit pose bound.
-- `golden.test.ts` + `golden-state.json`: scripted ~1900-step replay (Push, Boost, a corrected Wobble, a Wobble ending in Lost Tyre (seeded by hand, like the corrected one) -> Recovering -> Rolling, wall and bump hits, near misses). Its final `SimState` and event list must not change in a refactor; regenerate with `vitest -u` only for an intentional behaviour change, and say why in the commit. The corrected Wobble is set up by hand (`setup` sets `tyre.wobble`), because cornering rarely reaches Wobble on the greybox track.
+- `golden.test.ts` + `golden-state.json`: scripted ~1900-step replay (Push, Boost, a corrected Wobble, a Wobble ending in Lost Tyre (seeded by hand, like the corrected one) -> Recovering -> Rolling, wall and bump hits, near misses). Its final state and event list must not change in a refactor (the test flattens `{...raceWide, ...racers[0]}` so the snapshot keeps the pre-split shape); regenerate with `vitest -u` only for an intentional behaviour change, and say why in the commit. The corrected Wobble is set up by hand (`setup` sets `tyre.wobble`), because cornering rarely reaches Wobble on the greybox track.
 
 `apps/web/src` (reads input, feeds the sim, draws it):
 - `main.ts`: Phaser boot; Phaser only provides canvas and loop (its input is off).
@@ -58,6 +61,20 @@ Playable greybox: one Racer (kid beside a separate upright Tyre, joined by a Sti
 - **Determinism caveat:** `Math.sin/cos` may differ across engines; a server-authoritative mode will need a fixed approximation.
 - Dev: in `pnpm dev` the page exposes `window.burnedin` (game, phaser). A hidden browser pane throttles `requestAnimationFrame`; drive frames by hand with `game.frame(1/60, gfx)`.
 
+## Multi-Racer and AI (design and gotchas)
+- **Inputs.** `sim.step(input)` drives Racer 0; `sim.step([a, b, c, d])` is one input per Racer, a missing entry is neutral. For a Racer with an AI skill the entry is ignored: the Sim asks the controller each step (it reacts per step, not per frame). `advance(frame, input | inputs[])` the same.
+- **The player is the first Racer without an AI.** AI Racers ease off for it. With every Racer AI (tests) there is no catch-up.
+- **No Racer-vs-Racer contact** (decisions #29): Racers pass through each other.
+- **Start grid.** `Track.startGrid` (default `RACE_RULES.startGrid`): slot 0 on the line, slots 1 and 2 2.5 m back and 1.8 m left/right, slot 3 5 m back. Racers behind the line have negative `race.progress` until they cross it (the old `max(0, ...)` clamp was removed so grid order ranks correctly); a one-Racer sim starts exactly where it always did.
+- **Ranking:** `sim.order()` (Racer indices, first to last) and `sim.positions()` (`positions()[i]` = place of Racer i, 1-based). Both return reused arrays: read, don't keep.
+- **Events** carry `racer`. Web must filter on the player's index (`RaceRecord` does not yet, see below).
+- **AI design.** Each step: (1) Correct taps once a Wobble has been seen for `reactionDelay`, not faster than the profile's `correctCooldown`; (2) line = wander offset (seeded, slow) pushed sideways around obstacles within 40 m; (3) Boost if the meter passes the eagerness threshold, the next 40 m are straight and Wobble is low, never while easing off; (4) speed limit = min of its cap (`topSpeed x speedFraction`, x Boost multiplier while boosting) and, for each sample up to 60 m ahead, a corner speed `sqrt(caution x grip / curvature)` (or the bump speed) raised for the distance to brake by coasting; times `catchUpFactor`; auto Push is on while below the limit and off (coast) above it; (5) pure pursuit steer to a look-ahead point on the line, clamped to the share of grip `caution` allows.
+- **Catch-up (#31):** only ever multiplies the AI's own limit by a factor <= 1 (1 until 30 m ahead of the player, 0.88 at 60 m); no extra speed when behind, no Boost while easing.
+- **Auto Push levels off near 9.3 m/s** with the default profile (the Push gain fades with `room`), well below the 11 m/s cap, so `speedFraction` above about 0.85 does nothing without Boost. Easy/medium differ by capping speed; tough by dodging, cornering and Boost.
+- **Seeds.** `new Sim({ seed })`; each AI Racer gets `deriveSeed(seed, index)`. `reset()` re-seeds, so a rematch replays the same AI behaviour.
+- **Roster names are an assumption:** `AI_FIELD` maps Chuka = easy, Zara = medium, Amara = tough (decisions #30 and #32 do not link names to skills).
+- **Seeded results (greybox, 2 Laps, AI only, 20 seeds):** mean finish easy 105.6 s, medium 90.9 s, tough 89.1 s; wins easy 0, medium 5, tough 15; no Lost Tyre in any run.
+
 ## Known problems from playtest
 1. **Camera / track rubber banding** (view lags, then jumps ahead at the outer bounds). Diagnosis from reading the code; not reproduced or fixed. Ranked suspects:
    - `View.update` adds a look-ahead of 2.5 m along the *raw* Tyre heading, then smooths the focus point at a fixed rate. At speed the follow lag is about speed / rate, so the view trails. (Heading is now eased over several steps on wall hits, see gotchas, so this swing should be much smaller; recheck.)
@@ -70,18 +87,20 @@ Playable greybox: one Racer (kid beside a separate upright Tyre, joined by a Sti
    - `render.ts`: every colour, road stride 2, kerb width, wall height, stripe length 4, ring sides 16, Tyre thickness 0.11 and hub 0.5, kid proportions and run animation, Stick end heights, line widths, shadow sizes, wobble-to-colour gain 1.6.
    - `ui.ts` / `style.css` / `input.ts`: steer pad dead zone and travel, toast timings and counts, HUD sizes, key bindings.
 
-## What Web still needs to do
-Done in Web: countdown overlay, missed-checkpoint toast from the sim event, Ready text, lap clock, rematch, `playerRacer(sim)` accessor. Left: play a tick sound on `countdownTick` and a Go sound on `raceStarted` (Audio lane).
+## What Web needs to do
+Done in Web: countdown overlay, missed-checkpoint toast, lap clock, rematch, `playerRacer(sim)`.
+For AI Racers:
+1. Create the Sim with 4 Racers: `new Sim({ track, profiles: [player, ...3 profiles], ai: [null, ...AI_FIELD], seed, lapCount })`. Use `sim.state.racers[i]` and `sim.prevPoses[i]` to draw each Racer (the interpolation helper takes one pose today).
+2. Draw 3 more Racers (kid, Tyre, Stick, shadow) with different shirt and Tyre colours (decisions #32), and name tags (Chuka, Zara, Amara) above them.
+3. Position HUD "2/4": `sim.positions()[0]`.
+4. Filter events by `racer`: `RaceRecord` and every toast/sound must only react to `racer === 0` (it counts every Racer's `lapCompleted` today). Race-wide events (`countdownTick`, `raceStarted`) have no `racer`.
+5. Finish screen: results from `sim.order()` and each Racer's `race.finishTime`; the race ends for the player at their own finish but AI may still be running, so decide whether to keep simulating.
+6. Per-Racer perf: 4 Racers is ~4x the sim cost; check on a budget phone.
+7. `playerRacer(sim)` (apps/web/src/race/playerRacer.ts) now returns a reused merged object (Racer 0 plus time/phase/countdownRemaining); replace it with direct `sim.player` / `sim.state` reads when convenient.
+8. Audio: tick and Go sounds on `countdownTick` / `raceStarted` (Audio lane).
 
-## Suggested next Core task: AI Racers on the same sim
-Goal (doc 4.2): 3 to 4 Racers, the rest AI. The sim has one Racer; `SimState` mixes Racer data with race data.
-**Split the state:** `SimState` becomes `{ tick, time, phase, countdownRemaining, racers: RacerSim[] }` where `RacerSim` is today's per-Racer fields (racer, kid, tyre, boostMeter, steer, stress, pendingSpeed, pushTimer, correctCooldown, prev*Held, boosting, corner*, grabbed, wallSliding, kidScraping, obstacleStatus, progress, trackIndex, stats, race). `phase`, `countdownRemaining`, `time` and `tick` stay race-wide. This is why the countdown is a race-phase field.
-**Context:** `SimContext` gets `racers` and each rule function takes a per-Racer context (`ctx` plus `racer: RacerSim`, or build a lightweight `RacerContext { track, profile, state: RacerSim, events, index }`). Rule modules already read only `ctx.state`/`ctx.profile`, so the change is mechanical: pass `RacerContext` where they take `SimContext`. Each Racer has its own `StatProfile` (AI difficulty = a profile), its own `obstacleStatus`, and events gain a `racer: number` index (add it to every event; Web filters on the player's index).
-**Input:** `Sim.step(inputs: SimInput[])` (one per Racer, index 0 = the player); keep `step(input)` as a one-Racer wrapper for compatibility. Events carry `racer`.
-**AI controller:** a pure function `(view: AiView, ai: AiState) => SimInput` in a new `packages/sim/src/ai/` module, run by the caller (Web or tests) or by `Sim` itself for AI-flagged Racers; either way it only produces `SimInput`, so recordings still replay. Inputs: its own `progress` (arc `s`, lateral), upcoming centreline curvature from the track, nearby obstacles, its own wobble/boost meter. Output: `steer` toward a look-ahead target point on a chosen lateral line (avoiding obstacles, easing into corners to keep stress below a per-AI "caution" fraction of grip), `autoPush: true`, `boost` on straights when the meter is full, `correct` on Wobble with a human-like reaction delay. Difficulty = look-ahead distance, caution, reaction delay and noise from a seeded RNG (needs a seeded PRNG in `math.ts` so it stays deterministic). Rubber-banding, if wanted, is a profile multiplier computed from `race.progress` differences, not hidden state.
-**Racer-vs-Racer:** start with no collision between Racers (they pass through each other, Mario-Kart-style ghosts is not needed; just offset start slots laterally along the line). Add contact later as its own task. Start grid: slot i at lateral offset around the line, all `Ready` on one baseline (the countdown already does this).
-**Ranking:** sort by `race.progress` (already shortcut-proof); `Finished` Racers sort by `finishTime`.
-**Order of work:** (1) state split behind the existing API with the golden unchanged, (2) multi-Racer `step` + start grid + events index, (3) seeded RNG + AI controller + tests (an AI laps the greybox track without Lost Tyre, deterministic).
+## Suggested next Core task: Racer bumping (decisions #29)
+Add Racer-vs-Racer contact as its own rule module (`racerContact.ts`) run after every Racer has stepped: circle-vs-circle on the Tyres (and kid), a small speed exchange along the contact normal, a Wobble nudge for a hard side hit, an event `racerContact {other, impact}`, never a Lost Tyre at first. This is the one place a rule needs two `RacerSim`s, so it takes the whole `SimState`, not a `RacerContext`. The AI then needs to see nearby Racers (add to `AiView`) to avoid shoving into them: widen the line when a Racer is alongside. Tests first: head-on pass-through no more, order unchanged by a tap, determinism with 4 Racers. Also consider tougher catch-up variants only after bumping exists.
 
 ## Earlier camera task (unchanged)
 Camera rubber banding is a view problem (reproduce first with a per-frame log).

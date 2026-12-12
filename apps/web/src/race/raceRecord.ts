@@ -1,4 +1,5 @@
-import type { SimEvent, SimState } from "@burnedin/sim";
+import type { SimEvent } from "@burnedin/sim";
+import type { PlayerRacer } from "./playerRacer";
 import { RACE_TEXT, RACE_UI } from "../config/race";
 
 /** "m:ss.cc"; a missing time shows the placeholder. */
@@ -13,12 +14,12 @@ export function formatTime(seconds: number | null): string {
 }
 
 /** The Lap being run, 1-based, clamped to the Lap count once the race is over. */
-export function currentLap(state: SimState, lapCount: number): number {
+export function currentLap(state: PlayerRacer, lapCount: number): number {
   return Math.min(state.race.lap + 1, lapCount);
 }
 
 /** Seconds in the current Lap; frozen at the finish. */
-export function lapClock(state: SimState): number {
+export function lapClock(state: PlayerRacer): number {
   const end = state.race.finishTime ?? state.time;
   return Math.max(0, end - state.race.lapStartTime);
 }
