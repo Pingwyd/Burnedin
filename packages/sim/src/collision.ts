@@ -2,7 +2,7 @@ import { SIM_CONSTANTS, SIM_RULES } from "./config";
 import { approach, closestOnSegment, clamp, wrapAngle } from "./math";
 import { gainMeter, stopBoost } from "./boostMeter";
 import { loseTyre, setRacer } from "./racerState";
-import { queryTrack, type Obstacle, type TrackQuery } from "./track";
+import { queryTrack, type Obstacle, type Track, type TrackQuery } from "./track";
 import { emit, type RacerContext } from "./context";
 
 const { tyreRadius, kidRadius } = SIM_CONSTANTS;
@@ -120,6 +120,17 @@ export function keepTyreOnRoad(ctx: RacerContext): void {
     pushBackFromWall(t, q, Math.abs(q.lateral) - limit);
     t.speed *= R.offRoadSpeedKeep;
   }
+}
+
+/**
+ * Move a body of `radius` back inside the road edge if something else pushed it out (no speed or state
+ * effect: the wall rules handle real wall contact on the Racer's next step). Returns the centreline index it ended nearest.
+ */
+export function pullInsideRoad(track: Track, body: { x: number; y: number }, radius: number, hint: number): number {
+  const q = queryTrack(track, body.x, body.y, hint);
+  const over = Math.abs(q.lateral) - (track.halfWidth - radius);
+  if (over > 0) pushBackFromWall(body, q, over);
+  return q.index;
 }
 
 /** Obstacle contact, near-miss detection and re-arming. */

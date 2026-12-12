@@ -140,6 +140,10 @@ export type RacerEventBody =
   | { type: "recovered" }
   /** The kid starts scraping a wall or a stone: a small continuous drag, no hit. */
   | { type: "kidScrape"; source: "wall" | "stone" }
+  /** This Racer's Tyre bumped another Racer's (sent to both). `kind`: along (rear) or across (side) this Racer's heading; `impact` is the closing speed (m/s). */
+  | { type: "racerBump"; other: number; kind: "side" | "rear"; impact: number }
+  /** This Racer's kid starts scraping another Racer's kid or Tyre: a push apart and a slight drag, no hit. */
+  | { type: "racerScrape"; other: number }
   | { type: "checkpointPassed"; index: number; lap: number }
   /** The Racer crossed a later Checkpoint (or the line) forwards while `index` was still owed. Once per crossing. */
   | { type: "checkpointMissed"; index: number; lap: number }
