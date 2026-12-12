@@ -143,14 +143,25 @@ File: `packages/sim/src/track.ts`.
 
 Skill presets, `AI_PRESETS`. One entry per skill, passed to `new Sim({ ai: ["easy", ...], seed })`; `AI_FIELD` is the roster order (Chuka easy, Zara medium, Amara tough).
 
+Mistakes and risk are decisions only (decisions #33): the AI draws its choices from its seeded `rng`, then the normal Wobble and Lost Tyre rules play out. After a Lost Tyre it goes through Recovering like the player. Measured on the default test Track, 2 Laps, 160 samples per skill (see `docs/workstreams/core.md`): tough about 1:17 and 1 race in 8 with a Lost Tyre, medium about 1:22 and 1 in 4.5, easy about 1:38 and 1 in 2.
+
 | Setting (per preset) | easy / medium / tough | Safe range | What it changes |
 | --- | --- | --- | --- |
-| `lookAheadBase`, `lookAheadPerSpeed` | 3, 4, 5 m / 0.3, 0.4, 0.45 s | 2 to 8 m / 0.2 to 0.8 | Distance to the steering target point: base + this x speed. Short = twitchy, long = cuts corners |
-| `caution` | 0.45 / 0.6 / 0.75 | 0.3 to 0.85 | Fraction of grip it plans to corner at. Keep under the Wobble threshold (0.85) so cornering alone never builds Wobble |
-| `reactionDelay` | 0.7 / 0.4 / 0.2 s | 0.1 to 1.2 | Seconds between noticing a Wobble and tapping Correct |
-| `wander`, `wanderInterval` | 1.4, 0.7, 0.2 m / 1.0, 1.2, 1.5 s | 0 to 2 m / 0.5 to 3 | Sideways weaving about the line (the AI's "noise"): largest offset and how often a new one is picked |
+| `lookAheadBase`, `lookAheadPerSpeed` | 3, 4, 4 m / 0.3, 0.4, 0.35 s | 2 to 8 m / 0.2 to 0.8 | Distance to the steering target point: base + this x speed. Short = quick to change line (and twitchy), long = slow to follow a dodge |
+| `caution` | 0.45 / 0.6 / 0.8 | 0.3 to 0.85 | Fraction of grip it plans to corner at. Keep under the Wobble threshold (0.85) so ordinary cornering never builds Wobble |
+| `reactionDelayMin`, `reactionDelayMax` | 0.5, 1.1 / 0.25, 1.0 / 0.15, 0.85 s | 0.05 to 1.5 | A reaction delay is drawn from this range for each Wobble: seconds between noticing it and the first Correct tap. Wider and later = more Lost Tyres |
+| `correctMissChance` | 0.5 / 0.5 / 0.5 | 0 to 0.8 | Chance each intended Correct tap is missed (it tries again after the Correct cooldown). The main knob for how often a Wobble turns into a Lost Tyre |
+| `wander`, `wanderInterval` | 1.4, 0.7, 0.2 m / 1.0, 1.2, 1.5 s | 0 to 2 m / 0.5 to 3 | Sideways weaving about the line: largest offset and how often a new one is picked |
 | `boostEagerness` | 0.2 / 0.6 / 1 | 0 to 1 | How full the meter must be before it Boosts on a straight (1 = at `boostEagerMinMeter`, 0 = full meter) |
-| `speedFraction` | 0.62 / 0.8 / 1 | 0.5 to 1 | Share of top speed it aims for. Auto-Push alone levels off near 9.3 m/s on the default profile (85% of the 11 m/s cap), so fractions above about 0.85 change nothing without Boost. Never above 1 |
+| `speedFraction` | 0.66 / 0.82 / 1 | 0.5 to 1 | Share of top speed it aims for. With hand-timed Push the Tyre levels off near 9.7 m/s, auto Push near 9.3, so fractions above about 0.88 change nothing without Boost. Never above 1 |
+| `manualPush` | false / true / true | | Taps Push by hand like a player (a perfectly timed tap is 15% stronger than auto Push) instead of auto Push. Needed to reach about 1:18 |
+| `pushTimingJitter` | 0 / 0.2 / 0.18 | 0 to 0.5 | Manual Push only: each tap is `pushInterval x (1 +- this)`. Perfect is within 0.1; more jitter = weaker taps, so slower |
+| `riskChance` | 0.55 / 0.5 / 0.4 | 0 to 1 | Per bend, chance it goes in hot and plans `riskCaution` of grip instead of `caution` |
+| `riskCaution` | 1.3 / 1.3 / 1.3 | 0.9 to 1.6 | Grip share planned in a hot bend. Above the Wobble threshold (0.85) so Wobble builds when speed is high enough |
+| `boostIntoCornerChance` | 1 / 0.8 / 0.7 | 0 to 1 | Per bend, chance it saves its Boost and holds it into the bend (even past a bump). Boost speed in a tight bend is what builds Wobble; lowering this is the quickest way to cut Lost Tyres |
+| `obstacleClearance` | 0.9 / 0.6 / 0.3 m | 0.1 to 1.5 | Gap it leaves beyond Tyre and obstacle edges when dodging (covers the kid). Smaller = tighter line, more near misses and Boost meter, more hits |
+| `bumpSpeedFraction` | 0.5 / 0.8 / 0.85 | 0.3 to 1 | Share of top speed to cross a speed bump at (a bump cannot be steered around; bump Wobble grows with speed squared) |
+| `brakeScaleMin`, `brakeScaleMax` | 0.7, 1.6 / 0.8, 1.8 / 0.9, 2.0 | 0.5 to 3 | Per bend, braking is drawn from this range as a multiple of `brakeDecel`; above 1 it brakes later than the Tyre can slow, so it arrives fast |
 
 Shared AI rules, `AI_RULES` (same file):
 
@@ -159,15 +170,18 @@ Shared AI rules, `AI_RULES` (same file):
 | `catchUpDistance` | 30 m | 10 to 100 | An AI Racer further ahead of the player than this eases off (decisions #31) |
 | `catchUpRamp` | 30 m | 5 to 100 | Metres past `catchUpDistance` over which the easing reaches full strength |
 | `catchUpMinSpeedFactor` | 0.88 | 0.7 to 1 | Speed-limit multiplier at full ease. Must stay at or under 1: an AI never speeds up to catch up |
+| `cornerCurvature`, `cornerMergeGap` | 0.05 1/m, 15 m | 0.03 to 0.1, 5 to 40 | A bend is track bending more than this (radius under 20 m); bends closer than the gap merge. The default Track has two. Per-bend choices (hot, Boost into, braking) are drawn once for each |
 | `curvatureWindow` | 3 points | 2 to 6 | Smoothing of the track curvature the AI reads |
 | `speedSampleStep`, `speedHorizon` | 4 m, 60 m | 2 to 8, 30 to 100 | Spacing and reach of the look-ahead for corners and bumps |
 | `brakeDecel` | 0.8 m/s² | 0.4 to 1.5 | How hard the AI assumes it can slow by coasting; higher = brakes later |
 | `minCurvature` | 0.001 1/m | 0.0005 to 0.01 | Stops the corner-speed formula dividing by zero on straights |
-| `bumpSpeedFraction` | 0.6 | 0.3 to 1 | Share of top speed to cross a speed bump at (a bump cannot be steered around) |
-| `obstacleLookAhead`, `obstacleClearance`, `obstaclePassed` | 40 m, 0.9 m, 1 m | 20 to 60, 0.4 to 1.5, 0 to 3 | How early it dodges, the gap it leaves beyond Tyre and obstacle edges (covers the kid), and when a passed obstacle stops counting |
+| `obstacleLookAhead`, `obstaclePassed` | 40 m, 1 m | 20 to 60, 0 to 3 | How early it dodges, and when a passed obstacle stops counting |
+| `dodgeHitWeight` | 10 | 2 to 30 | Dodging picks the cheapest line: 1 per metre off the wander offset, this per metre sunk into an obstacle's clearance (nearer obstacles count more). Higher = it swerves more to avoid hits |
 | `wallMargin` | 0.6 m | 0.2 to 1.5 | How far inside the wall its line stays |
 | `lineRate`, `wanderRate` | 3, 1 m/s | 1 to 6, 0.3 to 3 | How fast the line moves sideways to dodge, and to wander |
-| `boostStraightLength`, `straightCurvature` | 40 m, 0.02 1/m | 20 to 80, 0.005 to 0.05 | It Boosts only if the next stretch bends less than this |
+| `boostStraightLength`, `straightCurvature` | 40 m, 0.05 1/m | 20 to 80, 0.02 to 0.08 | It Boosts only if the next stretch bends less than this and holds no speed bump (0.05 = nearly everywhere on the test Track; 0.02 left it almost no Boost) |
+| `boostStoneLookAhead` | 30 m | 0 to 60 | No Boost start or hold with a stone this close ahead (a stone at Boost speed is a Lost Tyre), unless it is deliberately Boosting into a bend |
+| `boostCarryFraction`, `boostCornerMinMeter` | 1, 0.3 | 0.5 to 1.5, 0.1 to 0.6 | Boosting into a bend: starts when the bend's sharpest point is within this share of the distance the meter would carry the Boost; needs at least this much meter |
 | `boostWobbleStart`, `boostWobbleStop`, `boostEagerMinMeter`, `boostHoldMinMeter` | 0.1, 0.25, 0.4, 0.02 | 0 to 0.5 | Wobble limits for starting and holding a Boost; meter for an eager AI to start; meter below which it lets go |
 | `wobbleNotice` | 0.2 | 0.05 to 0.35 | Wobble level the AI reacts to |
 
