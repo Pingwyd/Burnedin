@@ -1,4 +1,4 @@
-import { SIM_CONSTANTS, type StatProfile } from "../config";
+import { RACE_RULES, SIM_CONSTANTS, type StatProfile } from "../config";
 import { approach, clamp, createRng, nextRandom, nextSigned, wrapAngle, type Rng } from "../math";
 import { sampleTrack as sampleTrackPoint } from "../track";
 import type { RacePhase, RacerSim, SimInput } from "../types";
@@ -17,6 +17,17 @@ export interface AiView {
   phase: RacePhase;
   /** Metres this Racer is ahead of the player along the race (negative = behind); null when there is no player to ease off for. */
   leadOverPlayer: number | null;
+  /** Every Racer in the race (this one included) and this Racer's index in it, so the AI can pass slower ones. Omit to drive alone. */
+  racers?: readonly RacerSim[];
+  index?: number;
+}
+
+/** Another Racer the AI may have to pass: where it is on the road and how fast it goes. Plain data, reused each step. */
+export interface Blocker {
+  /** Metres ahead along the track (negative = alongside or just behind), its lateral offset (m) and its speed (m/s). */
+  ahead: number;
+  lateral: number;
+  speed: number;
 }
 
 /** What the AI remembers between steps. Plain data; the seeded `rng` is its only source of chance. */
@@ -46,6 +57,9 @@ export interface AiState {
   plan: CornerPlan;
   /** Speed (m/s) the AI aimed for on the last step: for tests and debugging. */
   speedLimit: number;
+  /** Racers in its way this step (the first `blockerCount` entries), refilled each step. */
+  blockers: Blocker[];
+  blockerCount: number;
 }
 
 /** What the AI decided, once, for the bend ahead. Drawn from the seeded rng so each race differs. */
@@ -79,6 +93,8 @@ export function createAiState(track: Track, skill: AiSkill, seed: number): AiSta
     sinceCorrect: Infinity,
     boosting: false,
     speedLimit: 0,
+    blockers: Array.from({ length: RACE_RULES.maxRacers }, (): Blocker => ({ ahead: 0, lateral: 0, speed: 0 })),
+    blockerCount: 0,
   };
 }
 
@@ -119,12 +135,13 @@ export function aiDecide(view: AiView, ai: AiState, out: SimInput): SimInput {
 
   planCorner(view, ai);
   correctWobble(view, ai, out);
+  findBlockers(view, ai);
   pickLine(view, ai);
   const catchUp = catchUpFactor(view.leadOverPlayer);
   const wantBoost = decideBoost(view, ai, catchUp);
   out.boost = wantBoost;
   ai.boosting = wantBoost;
-  ai.speedLimit = speedLimit(view, ai, wantBoost) * catchUp;
+  ai.speedLimit = Math.min(speedLimit(view, ai, wantBoost) * catchUp, followLimit(view, ai));
   push(view, ai, out);
   out.steer = steerToLine(view, ai);
   return out;
@@ -214,9 +231,10 @@ function pickLine(view: AiView, ai: AiState): void {
 
   const limit = track.halfWidth - TYRE_RADIUS - R.wallMargin;
   const wandered = clamp(ai.wander, -limit, limit);
-  // Try the wander offset and the clear side of every obstacle ahead; keep the cheapest.
+  // Try the wander offset, the clear side of every obstacle ahead and both sides of every Racer in the way; keep the cheapest.
   let wanted = wandered;
   let best = lineCost(view, ai, wandered, wandered);
+  let passing = false;
   const gapBase = TYRE_RADIUS + preset.obstacleClearance;
   for (const o of ai.info.obstacles) {
     if (!isDodgeable(view, o)) continue;
@@ -226,10 +244,63 @@ function pickLine(view: AiView, ai: AiState): void {
       if (cost < best) {
         best = cost;
         wanted = candidate;
+        passing = false;
       }
     }
   }
-  ai.line = approach(ai.line, wanted, R.lineRate * dt);
+  for (let i = 0; i < ai.blockerCount; i++) {
+    const b = ai.blockers[i]!;
+    // Once it is off to one side of a Racer it stays on that side: it never cuts across in front of it.
+    const offset = view.racer.progress.lateral - b.lateral;
+    const committed = Math.abs(offset) >= R.passCommitOffset ? Math.sign(offset) : 0;
+    for (const side of SIDES) {
+      if (committed !== 0 && side !== committed) continue;
+      const candidate = clamp(b.lateral + side * preset.passGap, -limit, limit);
+      const cost = lineCost(view, ai, candidate, wandered);
+      if (cost < best) {
+        best = cost;
+        wanted = candidate;
+        passing = true;
+      }
+    }
+  }
+  ai.line = approach(ai.line, wanted, R.lineRate * (passing ? preset.passRate : 1) * dt);
+}
+
+/** Fill `ai.blockers` with the Racers it may have to go around: driving Racers just behind to `passLookAhead` ahead that are not pulling away. */
+function findBlockers(view: AiView, ai: AiState): void {
+  ai.blockerCount = 0;
+  const racers = view.racers;
+  if (!racers || view.index === undefined) return;
+  const self = view.racer;
+  for (let i = 0; i < racers.length && ai.blockerCount < ai.blockers.length; i++) {
+    const other = racers[i]!;
+    if (i === view.index || !isDriving(other)) continue;
+    const ahead = arcAhead(view.track, self.progress.s, other.progress.s);
+    if (ahead < -R.passBehind || ahead > ai.preset.passLookAhead) continue;
+    if (ahead > R.passBehind && other.tyre.speed >= self.tyre.speed + R.passSpeedMargin) continue;
+    const b = ai.blockers[ai.blockerCount++]!;
+    b.ahead = ahead;
+    b.lateral = other.progress.lateral;
+    b.speed = other.tyre.speed;
+  }
+}
+
+/** A Racer with its Tyre attached and rolling: the ones that can be bumped. */
+function isDriving(r: RacerSim): boolean {
+  return r.racer === "Rolling" || r.racer === "Boost" || r.racer === "Wobble" || r.racer === "Collision";
+}
+
+/** Speed (m/s) to ease to when a Racer ahead is close and the chosen line still runs into it; Infinity when clear. */
+function followLimit(view: AiView, ai: AiState): number {
+  let limit = Infinity;
+  for (let i = 0; i < ai.blockerCount; i++) {
+    const b = ai.blockers[i]!;
+    if (b.ahead < 0 || b.ahead > R.followDistance) continue;
+    if (Math.abs(ai.line - b.lateral) >= ai.preset.passGap * R.blockedFraction) continue;
+    limit = Math.min(limit, b.speed + R.followSpeedMargin);
+  }
+  return limit;
 }
 
 const SIDES = [-1, 1] as const;
@@ -251,6 +322,13 @@ function lineCost(view: AiView, ai: AiState, candidate: number, wandered: number
     // The nearest obstacle counts most, so a line that clears it wins over one that clears a farther obstacle.
     const nearness = 1 - clamp(arcAhead(view.track, view.racer.progress.s, o.s) / R.obstacleLookAhead, 0, 1);
     cost += depth * R.dodgeHitWeight * nearness;
+  }
+  for (let i = 0; i < ai.blockerCount; i++) {
+    const b = ai.blockers[i]!;
+    const depth = ai.preset.passGap - Math.abs(candidate - b.lateral);
+    if (depth <= 0) continue;
+    // Alongside counts fully; one farther ahead counts less, like an obstacle.
+    cost += depth * R.dodgeHitWeight * (1 - clamp(Math.max(b.ahead, 0) / ai.preset.passLookAhead, 0, 1));
   }
   return cost;
 }

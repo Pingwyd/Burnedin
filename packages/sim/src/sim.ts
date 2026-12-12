@@ -292,6 +292,8 @@ export class Sim {
     const s = this.state_;
     v.profile = this.contexts[i]!.profile;
     v.racer = s.racers[i]!;
+    v.racers = s.racers;
+    v.index = i;
     v.phase = s.phase;
     v.leadOverPlayer = this.playerIndex < 0 ? null : (v.racer.race.progress - s.racers[this.playerIndex]!.race.progress) * this.track.length;
     return aiDecide(v, ai, this.aiInputs[i]!);
