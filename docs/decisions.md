@@ -44,3 +44,11 @@ Settled decisions for Burnedin, newest round last. The full spec is [design/mast
 25. **Frame rate:** rendering is never locked; players choose a frame-rate cap in settings: Max (match the display, default), 60 or 30 (battery saver). The simulation stays a fixed 60 Hz step with interpolated drawing, for determinism and fair online racing later.
 26. **Kid collision:** the kid collides with walls and solid obstacles (not potholes or bumps) and slips behind the Tyre near a wall. Kid contact is a scrape: a slight speed drag, Beach Buggy / Asphalt style, but never Wobble, Lost Tyre, Collision state or Boost meter loss. Kid–Tyre spacing is reduced to about 0.7 m.
 27. **Keyboard layout:** W/↑ = Push (manual mode; ignored in auto), Space = Boost (hold), Shift/↓/S = fix Wobble, A/D and ←/→ = steer. Reason: PC players hold W/↑ out of racing habit, which spent Boost by accident. Touch controls are unchanged.
+
+## Round 6 — 12 Dec 2026 (AI Racers)
+
+28. **Field size:** a Circuit Race is the player plus 3 AI Racers (4 Racers).
+29. **No Racer-vs-Racer contact** in the first AI version (Racers pass through each other); bumping is the very next task.
+30. **AI skill:** the 3 AI Racers are easy, medium and tough; no difficulty menu yet.
+31. **Catch-up (rubber banding):** an AI Racer may ease off slightly when far ahead of the player; it never exceeds its own normal limits when behind.
+32. **AI look for now:** the placeholder figure in different shirt and Tyre colours, with roster names (Chuka, Zara, Amara) shown above them.
